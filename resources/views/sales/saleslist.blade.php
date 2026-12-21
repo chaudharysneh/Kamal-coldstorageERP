@@ -2059,10 +2059,10 @@
                             <div class="mb-1 custom-select2">
                                 <select id="filter-sort" class="form-control form-control-sm filter-select2"
                                     data-placeholder="Sort By">
-                                    <option value="date_desc">Latest First</option>
+                                    <option value="date_desc" selected>Latest First</option>
                                     <option value="date_asc">Oldest First</option>
                                     <option value="order_no_asc">Order No. 1 to Last</option>
-                                    <option value="order_no_desc" selected>Order No. Last to 1</option>
+                                    <option value="order_no_desc">Order No. Last to 1</option>
                                 </select>
                             </div>
                         </div>
@@ -3613,7 +3613,7 @@
                     ['#filter-year', '#filter-financial-year', '#filter-staff', '#filter-order-type', '#filter-status'].forEach(function(sel) {
                         $(sel).val('all').trigger('change.select2');
                     });
-                    $('#filter-sort').val('order_no_desc').trigger('change.select2');
+                    $('#filter-sort').val('date_desc').trigger('change.select2');
                     $('#filter-date').val('');
                     $('#filter-month').val('all').trigger('change');
                     updateCount();
@@ -5671,6 +5671,28 @@
 
         // Global variables
         var table;
+
+        function salesOrdersTable() {
+            return $('#order-table').DataTable({
+                retrieve: true,
+                order: [[2, 'desc']],
+                columnDefs: [{
+                    targets: 2,
+                    type: 'num',
+                    render: function (displayDate, type, row) {
+                        if (type !== 'sort') return displayDate;
+                        return row.createdTimestamp ?? (Date.parse(displayDate) || 0);
+                    }
+                }]
+            });
+        }
+
+        function drawSalesOrders(table, rows) {
+            const sort = $('#filter-sort').val() || 'date_desc';
+            const order = sort === 'date_desc' ? [[2, 'desc']]
+                : sort === 'date_asc' ? [[2, 'asc']] : [];
+            table.clear().rows.add(rows).order(order).draw();
+        }
         window.salesSummaryTotals = window.salesSummaryTotals || null;
 
         // Function to calculate total for visible rows - must be global
@@ -5687,7 +5709,7 @@
             }
 
             if (!table) {
-                table = $('.datanew').DataTable();
+                table = salesOrdersTable();
             }
 
             let total = 0;
@@ -5886,7 +5908,7 @@
             let salesSearchTimer = null;
             let isFinancialYearEnabled = false;
             let salesProductOptions = [];
-            table = $('.datanew').DataTable();
+            table = salesOrdersTable();
             populateSalesFinancialYears();
 
             function resetAddBankForm() {
@@ -7193,6 +7215,7 @@ $('#paymentHistoryList').html(historyHtml);
                                     rowData.push(`<button class="btn btn-sm" onclick="openEinvoiceModal('${order.id}', '${order.order_number}', '${order.irn || ''}', '${order.ack_no || ''}', '${order.ack_date || ''}')" style="background-color: #6f42c1; color: white; border: none; border-radius: 4px;">Invoice</button>`);
                                 }
                                 rowData.push(actionBtns);
+                                rowData.createdTimestamp = Date.parse(order.created_at) || Date.parse(order.created_date) || 0;
                                 tableBody.push(rowData);
 
                                 // Store order data for later use in expandable row
@@ -7205,7 +7228,8 @@ $('#paymentHistoryList').html(historyHtml);
 
 
                             table.off('draw.staffsync draw.expandable');
-                            table.clear().rows.add(tableBody).draw();
+                            // Keep the API's selected order across paginated results.
+                            drawSalesOrders(table, tableBody);
 
                             // Force-apply selected values on staff dropdowns after DataTables renders HTML
                             function syncStaffDropdowns() {
@@ -7821,7 +7845,7 @@ $('#paymentHistoryList').html(historyHtml);
             });
 
             const table = $('#order-table').DataTable();
-            table.clear().rows.add(tableBody).draw();
+            drawSalesOrders(table, tableBody);
 
             // Force-apply selected values on staff dropdowns after DataTables renders
             setTimeout(function() {
@@ -8035,7 +8059,7 @@ $('#paymentHistoryList').html(historyHtml);
             });
 
             const table = $('#order-table').DataTable();
-            table.clear().rows.add(tableBody).draw();
+            drawSalesOrders(table, tableBody);
 
             // Force-apply selected values on staff dropdowns after DataTables renders
             setTimeout(function() {

@@ -1071,9 +1071,11 @@
                             @if (app('hasPermission')(14, 'view'))
                                 <li><a href="{{ route('department.view') }}">Departments</a></li>
                                 <li><a href="{{ route('designation.view') }}">Designations</a></li>
+                                {{--
                                 <li><a href="{{ route('leave-type.view') }}">Leave Types</a></li>
                                 <li><a href="{{ route('holidays.index') }}">Manage Holidays</a></li>
                                 <li><a href="{{ route('holidays.calendar') }}">Holiday Calendar</a></li>
+                                --}}
                             @endif
                             @if (app('hasPermission')(14, 'view'))
                                 <li>

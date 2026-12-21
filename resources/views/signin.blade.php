@@ -616,15 +616,15 @@
                                 <small id="passwordError" class="text-danger"></small>
                             </div>
 
-                            <div class="signin-options">
+                            {{-- <div class="signin-options">
                                 <label class="remember-login">
                                     <input type="checkbox" id="remember">
                                     <span>Remember me</span>
                                 </label>
+                            </div> --}}
                                 <!-- <div class="alreadyuser">
                                     <a href="{{-- route('auth.forgetpassword') --}}" class="hover-a forgot-link">Forgot password?</a>
                                 </div> -->
-                            </div>
 
                             <div class="form-login">
                                 <button type="submit" class="btn btn-login">Sign In <i class="fa fa-arrow-right-to-bracket"></i></button>
@@ -634,7 +634,7 @@
                             @include('partials.helpline.login')
 
                             {{-- ── Face Login ─────────────────────────────────────── --}}
-                            <div class="form-login mt-2">
+                            {{-- <div class="form-login mt-2">
                                 <div class="login-divider">
                                     <span>or continue with</span>
                                 </div>
@@ -646,7 +646,7 @@
                                     <i class="fas fa-camera" style="font-size:15px;"></i> Login with Face
                                 </button>
                                 <div id="faceLoginMessage" class="text-danger mt-2" style="font-size:13px;"></div>
-                            </div>
+                            </div> --}}
                         </form>
 
                     </div>

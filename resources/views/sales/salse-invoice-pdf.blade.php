@@ -764,7 +764,9 @@
                         }
 
                         // ✅ price IS exclusive base price; lineTotal = baseUnitPrice × qty
-                        $lineTotal = (float) ($item->price ?? 0) * (float) ($item->quantity ?? 0) * $rentMultiplier;
+                        $lineTotal = $isRentalOrder && $item->total_amount !== null
+                            ? (float) $item->total_amount + (float) $item->discount_amount - (float) $item->product_gst_total
+                            : (float) $item->price * ($isRentalOrder ? $rentMultiplier : (float) $item->quantity);
 
                         $rowGstDetails = $item->product_gst_details;
                         if (is_string($rowGstDetails)) {
@@ -1109,7 +1111,9 @@
                                 if ($isRentalOrder) {
                                     $rentMultiplier = max(1, (int)($item->rent_value ?? 1));
                                 }
-                                $lineTotal = $item->price * $item->quantity * $rentMultiplier;
+                                $lineTotal = $isRentalOrder && $item->total_amount !== null
+                                    ? (float) $item->total_amount + (float) $item->discount_amount - (float) $item->product_gst_total
+                                    : (float) $item->price * ($isRentalOrder ? $rentMultiplier : (float) $item->quantity);
                                 $subTotal += $lineTotal;
                                 $totalDiscount += (float)($item->discount_amount ?? 0);
 

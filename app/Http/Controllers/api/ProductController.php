@@ -514,7 +514,7 @@ class ProductController extends Controller
 
     public function getAllProduct(Request $request)
     {
-        $user = Auth::guard('api')->user();
+        $user = $request->user();
 
         $branchId = match (strtolower($user->role)) {
             'admin'     => $request->sub_branch_id ?: $user->id,
@@ -1741,7 +1741,7 @@ class ProductController extends Controller
             'quantity' => $request->filled('quantity') ? $request->quantity : 0,
         ]);
 
-        if ($isWarrantyCategory) {
+        if ($isWarrantyCategory || $request->boolean('is_rent_available')) {
             $request->merge([
                 'price' => $request->filled('price') ? $request->price : 0,
             ]);
@@ -3452,7 +3452,7 @@ class ProductController extends Controller
             'quantity' => $request->filled('quantity') ? $request->quantity : 0,
         ]);
 
-        if ($isWarrantyCategory) {
+        if ($isWarrantyCategory || $request->boolean('is_rent_available')) {
             $request->merge([
                 'price' => $request->filled('price') ? $request->price : 0,
             ]);

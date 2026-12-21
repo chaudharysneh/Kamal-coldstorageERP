@@ -56,7 +56,13 @@ class RemoteLicenseClient
 
         $url = config('license.server_url').'/api/v1/license'.$path;
 
-        $response = Http::timeout(10)
+        $request = Http::timeout(10);
+        // Include Windows-trusted roots when HTTPS inspection is enabled.
+        if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) {
+            $request->withOptions(['curl' => [CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA]]);
+        }
+
+        $response = $request
             ->acceptJson()
             ->withHeaders($this->headers())
             ->post($url, $data);

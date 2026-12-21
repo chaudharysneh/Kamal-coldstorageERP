@@ -29,6 +29,23 @@ section.active{border-color:#ed922f;box-shadow:0 0 0 2px #ffdfbd}
 summary{cursor:pointer;font-weight:600}table{width:100%;text-align:left;border-collapse:collapse;font-size:14px;white-space:nowrap}
 td,th{padding:10px;border-bottom:1px solid #eee}.preview{width:92px;height:92px;padding:8px}.grow{flex:1;min-width:160px}
 #labels{display:none} @page{size:A4 portrait;margin:8mm}
+@media screen {
+    body{color:#1b2850;background:#f7f8fb;font-size:14px}
+    main{padding:18px}
+    .embedded .sales-back,.embedded header:has(.empty-order),.embedded #scanner h2{display:none}
+    .embedded main{padding-top:14px}
+    #scanner{border-top:3px solid #ff9f43;margin-top:10px}
+    #scanner form{margin-top:12px;gap:10px}
+    #scanner form>button,.accent{background:#ff9f43;border-color:#ff9f43;color:#26190d}
+    #scanner form>button:hover,.accent:hover{background:#ffb467}
+    #scan:focus{outline:3px solid #ff9f4330;border-color:#ed922f}
+    #scan-count{color:#874100;background:#fff2df;border:1px solid #ffd29e}
+    #camera:not(:empty){border-radius:12px;overflow:hidden;margin-top:16px}
+    #message:empty{display:none}
+    .primary,#start{background:#1b2850;border-color:#1b2850}
+    .metrics{border:1px solid #e3e7ef}
+    @media(max-width:600px){main{padding:10px}section{padding:12px}.metrics div{padding:9px 5px}h1{font-size:20px}}
+}
 @media print{
 main{display:none}body{background:white;color:black}#labels{display:block}
 .sheet{display:grid;grid-template-columns:repeat(3,64mm);grid-auto-rows:46mm;break-after:page}
@@ -41,9 +58,10 @@ main{display:none}body{background:white;color:black}#labels{display:block}
 </style>
 </head>
 <body>
+<script>if (window.self !== window.top) document.body.classList.add('embedded');</script>
 <main>
 <header><div>
-<h1>{{ $order->user->name ?? (isset($order) ? 'Walk-in customer' : 'Scan storage QR') }}</h1>
+<h1 class="{{ isset($order) ? '' : 'empty-order' }}">{{ $order->user->name ?? (isset($order) ? 'Walk-in customer' : 'Scan storage QR') }}</h1>
 @isset($order)<p class="muted">Order {{ $order->order_number }} &middot; {{ $order->created_at->format('d M Y') }}</p>@endisset
 </div>
 <div class="row">
@@ -52,7 +70,7 @@ main{display:none}body{background:white;color:black}#labels{display:block}
 </div>
 </header>
 @if(app('hasPermission')(2, 'edit'))
-<section>
+<section id="scanner">
 <h2>Scan QR / Outward</h2>
 <p class="muted">Each scan adds one bag. Check the count before handing over stock.</p>
 <form id="reader"><input id="scan" placeholder="Scan or paste label code" autocomplete="off" aria-label="Storage QR code"><button>Add scan</button>
@@ -98,11 +116,16 @@ main{display:none}body{background:white;color:black}#labels{display:block}
 @endforeach
 </main><div id="labels"></div>
 <script>
-const batches = [...document.querySelectorAll('.batch')];
+let batches = [...document.querySelectorAll('.batch')];
 const scan = document.querySelector('#scan'), message = document.querySelector('#message');
 const reader = document.querySelector('#reader'), start = document.querySelector('#start');
-const customer = document.querySelector('h1').textContent;
+let orderPath = location.pathname;
 let busy = false, camera, ready = true;
+let scanQueue = Promise.resolve();
+function queueScan(value) {
+    if (busy) return;
+    scanQueue = scanQueue.then(() => addScan(value)).catch(() => notice('Unable to read label. Please retry.'));
+}
 function notice(text) { if (message) message.textContent = text; }
 function preview(row) {
     const count = Number(row.querySelector('.qty').value);
@@ -117,15 +140,28 @@ function preview(row) {
         ? 'Scanned: ' + input.value + ' / ' + current.dataset.left
         : 'Scanned: 0';
 }
-function addScan(raw) {
+async function addScan(raw) {
     if (busy) return;
     const code = raw.trim();
     const match = /^CS:(\d+):(\d+):[a-f0-9-]{36}$/.exec(code);
     if (!match) return notice('Invalid storage label.');
     if (!batches.length) {
-        sessionStorage.setItem('storageScan',code);
-        location.assign('/storage-orders/'+match[1]);
-        return;
+        notice('Loading storage order...');
+        try {
+            const path = '/storage-orders/' + match[1];
+            const response = await fetch(path, {cache:'no-store'});
+            if (!response.ok || response.redirected) throw new Error('Order unavailable. Check your branch and sign-in.');
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const rows = [...page.querySelectorAll('.batch')];
+            if (!rows.some(row => row.dataset.code === code)) throw new Error('This label does not match the order.');
+            document.querySelector('header').replaceWith(page.querySelector('header'));
+            document.querySelector('main').append(...rows);
+            batches = rows;
+            orderPath = path;
+            bindOrder();
+        } catch(error) {
+            return notice(error.message);
+        }
     }
     const row = batches.find(b=>b.dataset.code === code);
     if (!row) return notice('This QR belongs to a different order or product.');
@@ -138,7 +174,7 @@ function addScan(raw) {
     preview(row);
     notice(row.querySelector('h2').textContent);
 }
-reader?.addEventListener('submit',event=>{event.preventDefault();addScan(scan.value);scan.value='';scan.focus()});
+reader?.addEventListener('submit',event=>{event.preventDefault();queueScan(scan.value);scan.value='';scan.focus()});
 start?.addEventListener('click',async()=>{
     if (camera?.isScanning) {
         ready=true; start.textContent='Camera active'; notice('Show one label.');return;
@@ -153,7 +189,7 @@ start?.addEventListener('click',async()=>{
         camera=new Html5Qrcode('camera',{formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE]});
         await camera.start({facingMode:'environment'},{fps:8},code=>{
             if (!ready || busy) return;
-            ready=false; start.textContent='Scan next bag'; addScan(code);
+            ready=false; start.textContent='Scan next bag'; queueScan(code);
         });
         if (ready) start.textContent='Camera active';
     } catch {notice('Camera unavailable. Use HTTPS or localhost and allow camera access, or use a USB scanner.')}
@@ -194,6 +230,7 @@ async function printRows(rows) {
         alert('QR images could not load. Please retry.');
     }
 }
+function bindOrder() {
 document.querySelector('#printAll')?.addEventListener('click',()=>printRows(batches));
 for (const row of batches) {
     row.querySelector('.print').onclick=()=>printRows([row]);
@@ -206,24 +243,23 @@ for (const row of batches) {
         if (busy || !qty.checkValidity() || Number(qty.value)<1) return;
         if (batches.some(b=>b!==row && Number(b.querySelector('.qty')?.value)>0)) return notice('Clear other product counts before confirming.');
         const count=Number(qty.value), name=row.querySelector('h2').textContent;
+        const customer = document.querySelector('h1').textContent;
         if(!confirm(customer+'\nRelease '+count+' '+name+'?\nRemaining: '+(row.dataset.left-count))) return;
         busy=true;
         try {
-            const response=await fetch(location.pathname,{method:'POST',headers:{
+            const response=await fetch(orderPath,{method:'POST',headers:{
                 'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':@json(csrf_token())
             },body:JSON.stringify({code:row.dataset.code,product:row.dataset.product,quantity:count,remaining:row.dataset.left})});
             const data=await response.json();
             if (!response.ok) throw new Error(data.message || 'Outward failed.');
-            history.replaceState(null,'',location.pathname+'#'+row.id);
+            if (window.parent !== window) window.parent.postMessage('storage-outward-saved', location.origin);
+            history.replaceState(null,'',orderPath+'#'+row.id);
             location.reload();
         } catch(error){alert(error.message+' Check history before retrying.');busy=false}
     };
 }
-if (reader && batches.length) {
-    const pending=sessionStorage.getItem('storageScan');
-    sessionStorage.removeItem('storageScan');
-    if(pending)addScan(pending);
 }
+bindOrder();
 if(location.hash==='#print' && batches.length) {
     history.replaceState(null,'',location.pathname);
     printRows(batches);

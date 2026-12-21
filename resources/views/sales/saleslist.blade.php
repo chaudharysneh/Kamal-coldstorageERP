@@ -2073,7 +2073,7 @@
                     <button type="button" class="sl-status-tab" data-status="quotation">Quotation</button>
                     <button type="button" class="sl-status-tab" data-status="rental">Rental</button>
                     @if(app('hasPermission')(2, 'edit'))
-                        <a class="btn btn-sm btn-outline-primary" href="/storage-scan"><i class="fas fa-qrcode"></i> Scan QR / Outward</a>
+                        <a class="storage-launch" href="{{ route('storage.scan') }}" data-storage-open><i class="fas fa-qrcode"></i> Scan QR / Outward</a>
                     @endif
                     <button type="button" class="sl-status-tab" data-status="advance_receipt">Advance Receipt</button>
                     <button type="button" class="sl-status-tab" data-status="all">All</button>
@@ -4216,6 +4216,7 @@
             });
         })();
     </script>
+    @include('sales.storage-dialog')
 @endsection
     
 @push('js')
@@ -4595,8 +4596,8 @@
             const left = (order.order_items || []).reduce((sum, line) => sum + Number(line.quantity) - Number(line.rental_quantity || 0), 0);
             const tone = {fully_returned:'complete', partially_returned:'partial'}[order.return_status] || '';
             return `<div class="storage-tools">
-                <a href="/storage-orders/${order.id}" class="storage-balance ${tone}" title="View stock and history">${status} &middot; ${left} left</a>
-                <a href="/storage-orders/${order.id}#print" target="_blank" rel="noopener" class="storage-print"><i class="fas fa-qrcode" aria-hidden="true"></i>Print QR</a></div>`;
+                <a data-storage-open href="/storage-orders/${order.id}" class="storage-balance ${tone}" title="View stock and history">${status} &middot; ${left} left</a>
+                <a data-storage-open href="/storage-orders/${order.id}#print" class="storage-print"><i class="fas fa-qrcode" aria-hidden="true"></i>Print QR</a></div>`;
         }
 
         function buildSalesActionDropdown(order, currentStatus) {
@@ -4605,9 +4606,9 @@
 
             @if (app('hasPermission')(2, 'view'))
             if (order.storage_reference) {
-                menuItems += `<a class="dropdown-item" href="/storage-orders/${order.id}#print" target="_blank" rel="noopener">Print QR</a>
-                    <a class="dropdown-item" href="/storage-orders/${order.id}">Scan QR / Outward</a>
-                    <a class="dropdown-item" href="/storage-orders/${order.id}#history">View History</a>`;
+                menuItems += `<a data-storage-open class="dropdown-item" href="/storage-orders/${order.id}#print">Print QR</a>
+                    <a data-storage-open class="dropdown-item" href="/storage-orders/${order.id}">Scan QR / Outward</a>
+                    <a data-storage-open class="dropdown-item" href="/storage-orders/${order.id}#history">View History</a>`;
             }
                 if (parseFloat(order.remaining_amount || 0) > 0 && status === 'sales') {
                     menuItems += `<a href="javascript:void(0);" class="dropdown-item make-payment-btn"
@@ -6969,6 +6970,7 @@ $('#paymentHistoryList').html(historyHtml);
                 $('#bank_id').val('');
             });
 
+            window.addEventListener('storage-outward-saved', () => loadOrders(currentPage));
             function loadOrders(page = 1) {
                 clearTimeout(salesSearchTimer);
                 currentPage = page;

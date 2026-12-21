@@ -19,9 +19,9 @@ jobs:
 
       - name: Build Docker Image
         run: |
-          docker build -t my-app .
+          docker build -t my-app .  
 
-      - name: Extract Build Files from Docker
+      - name: Extract Build Files from  Docker
         run: |
           docker create --name temp_container my-app
           docker cp temp_container:/var/www/html ./build_output

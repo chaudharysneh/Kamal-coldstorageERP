@@ -3904,10 +3904,9 @@
                         style="background: #ff9f43; color: #ffffffff; border: 1px solid #ff9f43;">
                         <i class="fas fa-file-import me-1"></i>Import Products
                     </a>
-                    <a href="{{ route('product.add') }}" class="btn btn-sm btn-added pl-new-product-btn"><img
-                            src="{{ env('ImagePath') . '/admin/assets/img/icons/plus.svg' }}" alt="img"
-                            class="me-1 d-none d-md-inline"><i class="fas fa-plus me-1 d-md-none"></i>New
-                        Product</a>
+                    <a href="{{ route('product.add') }}" class="btn btn-sm btn-added pl-new-product-btn">
+                        <i class="fas fa-plus me-1" aria-hidden="true"></i>New Product
+                    </a>
                 @endif
             </div>
         </div>

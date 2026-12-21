@@ -37,6 +37,9 @@
         frame.src = url;
         dialog.showModal();
     };
+    window.openStorageLabelPrint = orderId => {
+        open('/storage-orders/' + encodeURIComponent(orderId) + '#print');
+    };
     document.addEventListener('click', event => {
         const link = event.target.closest('[data-storage-open]');
         if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;

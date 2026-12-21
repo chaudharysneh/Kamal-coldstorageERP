@@ -391,6 +391,20 @@ body.dark .barcode-chip {
     color: #ff9f43;
 }
 
+        label.rent-switch {
+            display:flex; align-items:center; justify-content:space-between; gap:10px;
+            min-height:46px; padding:8px 14px; margin:0; border:1px solid #ced5df;
+            border-radius:6px; font-weight:600; cursor:pointer;
+        }
+        .rent-switch:has(input:checked) {background:#fff5e8;border-color:#ef932f;color:#713b08}
+        .rent-switch input[type=checkbox] {
+            appearance:none; flex:none; width:40px; height:22px; border:none; border-radius:16px;
+            background:#8995a8; margin:0; padding:3px; cursor:pointer;
+        }
+        .rent-switch input:checked {background:#da710b}
+        .rent-switch input::after {content:'';display:block;width:16px;height:16px;border-radius:50%;background:white}
+        .rent-switch input:checked::after {transform:translateX(18px)}
+        .rent-switch input:focus-visible {outline:2px solid #20365d;outline-offset:3px}
     </style>
     <div class="content">
         <div class="page-header ">
@@ -570,6 +584,10 @@ body.dark .barcode-chip {
                                     <span class="error_branch_id text-danger"></span>
                                 </div>
                             </div>
+                            @endif
+                            @php($rentalEnabled = \App\Models\Setting::first()?->rental)
+                            @if($rentalEnabled)
+                                @include('product.rental-fields', ['suffix' => '_top'])
                             @endif
                             <div class="col-12">
                                 <div class="form-group mb-0">
@@ -814,36 +832,8 @@ body.dark .barcode-chip {
                                 <span class="error_conversion_rate text-danger"></span>
                             </div>
                         </div>
-                        @if(\App\Models\Setting::first()?->rental)
-                                    <div class="col-lg-3 col-sm-6 col-12" style="display: flex; align-items: center;">
-                            <div class="form-group mb-0 w-100 mt-4 pt-1">
-                                <label class="custom_check w-100">
-                                    <input type="checkbox" name="is_rent_available" id="is_rent_available" value="1">
-                                    <span class="checkmark"></span> Available for Rent
-                                </label>
-                            </div>
-                        </div>
-                                    <div class="col-lg-3 col-sm-6 col-12 rental-fields" style="display: none;">
-                            <div class="form-group">
-                                <label class="form-label-icon"><i class="fa-solid fa-clock"></i> Rent Type</label>
-                                <select class="select" name="rent_period" id="rent_period">
-                                    <option value="">Select</option>
-                                    <option value="hour">Hour</option>
-                                    <option value="day">Day</option>
-                                    <option value="week">Week</option>
-                                    <option value="month">Month</option>
-                                    <option value="year">Year</option>
-                                </select>
-                                <span class="error_rent_period text-danger"></span>
-                            </div>
-                        </div>
-                                    <div class="col-lg-3 col-sm-6 col-12 rental-fields" style="display: none;">
-                            <div class="form-group">
-                                <label class="form-label-icon"><i class="fa-solid fa-indian-rupee-sign"></i> Rent Price</label>
-                                <input type="number" name="rent_price" id="rent_price" class="form-control decimal-2" min="0" step="0.01">
-                                <span class="error_rent_price text-danger"></span>
-                            </div>
-                        </div>
+                        @if($rentalEnabled)
+                            @include('product.rental-fields', ['suffix' => ''])
                         @endif
                             </div>
                         </div>
@@ -1836,14 +1826,24 @@ document.addEventListener('DOMContentLoaded', function() {
         $(document).on("change", "#category_id", applyWarrantyDefaults);
 
         // Rental fields toggle logic
-        $(document).on("change", "#is_rent_available", function() {
-            if ($(this).is(":checked")) {
-                $(".rental-fields").show();
+        $(document).on('change', '#is_rent_available_top, #is_rent_available', function() {
+            $('#is_rent_available_top, #is_rent_available').prop('checked', this.checked);
+            $('.rental-fields').toggle(this.checked);
+            $('.error_rent_period, .error_rent_price').empty();
+            if (this.checked) {
+                $('.error_price').empty();
             } else {
-                $(".rental-fields").hide();
-                $("#rent_period").val("").trigger("change");
-                $("#rent_price").val("");
+                $('#rent_period_top, #rent_period').val('').trigger('change.select2');
+                $('#rent_price_top, #rent_price').val('');
             }
+        });
+        $(document).on('change', '#rent_period_top, #rent_period', function() {
+            $('#rent_period_top, #rent_period').not(this).val(this.value).trigger('change.select2');
+            $('.error_rent_period').empty();
+        });
+        $(document).on('input change', '#rent_price_top, #rent_price', function() {
+            $('#rent_price_top, #rent_price').not(this).val(this.value);
+            $('.error_rent_price').empty();
         });
 
         $(document).ready(function() {

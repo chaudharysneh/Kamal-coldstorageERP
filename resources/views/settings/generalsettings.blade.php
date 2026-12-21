@@ -561,6 +561,12 @@
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="rental-tab" data-bs-toggle="tab" data-bs-target="#rental-settings"
+                            type="button" role="tab" aria-controls="rental-settings" aria-selected="false">
+                            <i class="ti ti-calendar"></i> Rental Settings
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
                         <button class="nav-link" id="barcode-tab" data-bs-toggle="tab" data-bs-target="#barcode-settings"
                             type="button" role="tab" aria-controls="barcode-settings" aria-selected="false">
                             <i class="fa fa-barcode me-1"></i> Barcode Setting
@@ -1629,6 +1635,18 @@
                     </div>
 
                     <!-- ================= SALES SETTING TAB ================= -->
+                    <div class="tab-pane fade" id="rental-settings" role="tabpanel" aria-labelledby="rental-tab">
+                        <h5 class="mb-3">Rental Settings</h5>
+                        <label for="rental_billing_mode" class="form-label">How should partial periods be billed?</label>
+                        <select id="rental_billing_mode" class="form-select">
+                            <option value="utilised">Utilised time only (default)</option>
+                            <option value="full">Full periods (round up)</option>
+                        </select>
+                        <p class="mt-2">Rent = quantity × rate per unit × billed periods. A week is 7 days, a month is 30 days and a year is 365 days.</p>
+                        <p>For 100 bags at ₹15 per bag per month, 45 days costs ₹2,250 for utilised time or ₹3,000 for full periods.</p>
+                        <button type="button" class="btn btn-primary" id="saveRentalSettings">Save Rental Settings</button>
+                    </div>
+
                     <div class="tab-pane fade" id="sales-settings" role="tabpanel" aria-labelledby="sales-tab">
                         <div class="row">
                             <div class="col-lg-12 mb-3">
@@ -2565,6 +2583,7 @@
                             '0' :
                             String(Number(settings.advance_receipt))
                         );
+                        $("#rental_billing_mode").val(settings.rental_billing_mode || "utilised");
                         $("#rental").val(
                             settings.rental === null || settings.rental === undefined ?
                             '0' :
@@ -3555,6 +3574,18 @@
             }
 
             // Save Sales Settings
+            $("#saveRentalSettings").on("click", function() {
+                const button = $(this).prop('disabled', true);
+                $.ajax({
+                    url: "{{ route('sales-settings.update') }}",
+                    type: "POST",
+                    headers: { Authorization: "Bearer " + authToken },
+                    data: { rental_billing_mode: $("#rental_billing_mode").val(), selectedSubAdminId }
+                }).done(() => Swal.fire("Saved", "Rental settings updated.", "success"))
+                  .fail(() => Swal.fire("Error", "Unable to save rental settings.", "error"))
+                  .always(() => button.prop('disabled', false));
+            });
+
             $("#saveSalesSettings").on("click", function(e) {
                 e.preventDefault();
                 const $button = $(this);

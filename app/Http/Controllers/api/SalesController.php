@@ -15,6 +15,7 @@ use App\Models\ProductVariant;
 use App\Models\Sales_Labour_Items;
 use App\Models\SalesReturn;
 use App\Models\Setting;
+use App\Services\RentalBilling;
 use App\Models\TaxRate;
 use App\Models\User;
 use App\Models\UserDetail;
@@ -2230,6 +2231,25 @@ class SalesController extends Controller
             $productIds = array_column($request->items, 'product_id');
             $products = Product::with('category')->whereIn('id', $productIds)->lockForUpdate()->get()->keyBy('id');
             $branchSetting = Setting::where('branch_id', $branchIdToUse)->first();
+            if ($isRental) {
+                $items = $request->items;
+                foreach ($items as $index => $line) {
+                    $product = $products->get($line['product_id']);
+                    if (!$product?->is_rent_available) {
+                        $items[$index]['is_rental'] = 0;
+                        continue;
+                    }
+                    $period = $product->rent_period ?: 'day';
+                    $items[$index]['is_rental'] = 1;
+                    $items[$index]['rent_period'] = $period;
+                    $items[$index]['rent_price'] = $line['price'];
+                    $items[$index]['rent_value'] = RentalBilling::periods(
+                        $line['rent_start_at'] ?? null, $line['rent_end_at'] ?? null,
+                        $period, $branchSetting->rental_billing_mode ?? 'utilised'
+                    );
+                }
+                $request->merge(['items' => $items]);
+            }
             $isTdsEnabled = (bool) ($branchSetting->tds_apply ?? false);
 
             $shippingAmount = (float) ($request->shipping ?? 0);
@@ -2246,8 +2266,8 @@ class SalesController extends Controller
             foreach ($request->items as $item) {
                 $product = $products->get($item['product_id']);
                 $isRentalItem = ($item['is_rental'] ?? 0) == 1;
-                $rentMultiplier = $isRentalItem ? max(1, (float) ($item['rent_value'] ?? 1)) : 1;
-                $baseAmount = ((float) ($item['price'] ?? 0)) * ($isRental && $isRentalItem ? $rentMultiplier : (float) ($item['quantity'] ?? 0));
+                $rentMultiplier = $isRentalItem ? (float) ($item['rent_value'] ?? 1) : 1;
+                $baseAmount = (float) $item['price'] * (float) $item['quantity'] * ($isRental && $isRentalItem ? $rentMultiplier : 1);
                 $itemDiscountAmount = (float) ($item['discount_amount'] ?? 0);
                 
                 $inclusiveGst = $this->inclusiveGstDetails($baseAmount, $product, $globalWithGst);
@@ -2796,9 +2816,9 @@ class SalesController extends Controller
                 $price = (float) $item['price'];
 
                 $isRentalItem = ($item['is_rental'] ?? 0) == 1;
-                $rentMultiplier = $isRentalItem ? max(1, (float) ($item['rent_value'] ?? 1)) : 1;
+                $rentMultiplier = $isRentalItem ? (float) ($item['rent_value'] ?? 1) : 1;
                 $discountAmount = $item['discount_amount'] ?? 0;
-                $subTotal = $price * ($isRental && $isRentalItem ? $rentMultiplier : $quantity);
+                $subTotal = $price * $quantity * ($isRental && $isRentalItem ? $rentMultiplier : 1);
                 
                 $globalWithGst = ($request->gst_option === 'without' || $request->gst_option === 'without_gst') ? false : true;
                 $inclusiveGst = $this->inclusiveGstDetails($subTotal, $product, $globalWithGst);
@@ -3622,6 +3642,9 @@ class SalesController extends Controller
             }
 
             return response()->json($responseData, 201);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            throw $e;
         } catch (\Exception $e) {
 
             DB::rollBack();
@@ -4648,6 +4671,18 @@ public function update_sale(Request $request)
         $isRental = $request->boolean('is_rental');
         $updatedQuotationStatus = $request->quotation_status ?? $order->quotation_status;
         if ($isRental) {
+            $mode = Setting::where('branch_id', $order->branch_id)->value('rental_billing_mode') ?? 'utilised';
+            $durations = [];
+            foreach ($request->product_ids as $index => $productId) {
+                $product = $products->firstWhere('id', $productId);
+                $durations[$index] = RentalBilling::periods(
+                    $request->rent_start_at[$index] ?? null, $request->rent_end_at[$index] ?? null,
+                    $product?->rent_period ?: 'day', $mode
+                );
+            }
+            $request->merge(['rent_value' => $durations]);
+        }
+        if ($isRental) {
             $updatedQuotationStatus = 'rental';
         }
         $isConvertingQuotationToSale = ($order->quotation_status ?? '') === 'quotation'
@@ -4754,9 +4789,9 @@ public function update_sale(Request $request)
 
                 // Calculate product total
                 $discountPercent = $request->discounts[$index] ?? 0;
-                $rentMultiplier = $isRentalItem ? max(1, (float) ($request->rent_value[$index] ?? 1)) : 1;
+                $rentMultiplier = $isRentalItem ? (float) ($request->rent_value[$index] ?? 1) : 1;
                 $price = floatval($request->prices[$index] ?? $product->price);
-                $baseProductTotal = $price * ($isRental && $isRentalItem ? $rentMultiplier : $quantity);
+                $baseProductTotal = $price * $quantity * ($isRental && $isRentalItem ? $rentMultiplier : 1);
 
                 $itemDiscountAmount = $baseProductTotal * ($discountPercent / 100);
                 $productTotal = max(0, $baseProductTotal - $itemDiscountAmount);
@@ -4784,9 +4819,9 @@ public function update_sale(Request $request)
                 $price = floatval($request->prices[$index] ?? $product->price);
                 
                 $isRentalItem = $isRental || !empty($request->rent_value[$index]);
-                $rentMultiplier = $isRentalItem ? max(1, (float) ($request->rent_value[$index] ?? 1)) : 1;
+                $rentMultiplier = $isRentalItem ? (float) ($request->rent_value[$index] ?? 1) : 1;
                 
-                $baseProductTotal = $price * ($isRental && $isRentalItem ? $rentMultiplier : $quantity);
+                $baseProductTotal = $price * $quantity * ($isRental && $isRentalItem ? $rentMultiplier : 1);
                 $globalWithGst = ($request->gst_option === 'without' || $request->gst_option === 'without_gst') ? false : true;
                 $inclusiveGst = $this->inclusiveGstDetails((float) $baseProductTotal, $product, $globalWithGst);
                 $itemGstAmount = $inclusiveGst['total'];
@@ -5138,10 +5173,10 @@ public function update_sale(Request $request)
                 $price        = floatval($request->prices[$index] ?? $product->price);
 
                 $isRentalItem = $isRental || !empty($request->rent_value[$index]);
-                $rentMultiplier = $isRentalItem ? max(1, (float) ($request->rent_value[$index] ?? 1)) : 1;
+                $rentMultiplier = $isRentalItem ? (float) ($request->rent_value[$index] ?? 1) : 1;
 
                 $discountAmount = (float) ($request->discounts[$index] ?? 0);
-                $subTotal = $price * ($isRental && $isRentalItem ? $rentMultiplier : $quantity);
+                $subTotal = $price * $quantity * ($isRental && $isRentalItem ? $rentMultiplier : 1);
                 $globalWithGst = ($request->gst_option === 'without' || $request->gst_option === 'without_gst') ? false : true;
                 $inclusiveGst = $this->inclusiveGstDetails((float) $subTotal, $product, $globalWithGst);
                 $itemGstAmount = $inclusiveGst['total'];
@@ -5291,6 +5326,9 @@ public function update_sale(Request $request)
             'message' => $updateSuccessMessage,
             'data' => $order,
         ]);
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        DB::rollBack();
+        throw $e;
     } catch (\Exception $e) {
         DB::rollBack();
         return response()->json([

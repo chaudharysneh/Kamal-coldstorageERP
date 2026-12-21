@@ -932,7 +932,7 @@
                             if (item.total_amount != null) {
                                 return Number(item.total_amount) + Number(item.discount_amount || 0) - Number(item.product_gst_total || 0);
                             }
-                            return rate * Math.max(1, Number(item.rent_value) || 1);
+                            return rate * Number(item.quantity) * (Number(item.rent_value) || 1);
                         };
                         const paidAmount = parseFloat(sale.paid_amount ?? 0);
                         $("#paidAmountText").text(formatCurrency(paidAmount, currSym, currPos));
@@ -1287,7 +1287,7 @@
                             // GST EXCLUSIVE pricing: price is base price without GST.
                             let rentMultiplier = 1;
                             if (isRentalOrder) {
-                                rentMultiplier = parseInt(item.rent_value) || 1;
+                                rentMultiplier = Number(item.rent_value) || 1;
                                 if (rentMultiplier <= 0) rentMultiplier = 1;
                             }
                             const baseLineTotal         = lineBase(item);
@@ -1344,7 +1344,7 @@
 
                             let rentalColumns = '';
                             if (isRentalOrder) {
-                                let rentValue = item.rent_value ? `${item.rent_value} ${item.rent_period || 'Days'}` : '-';
+                                let rentValue = item.rent_value ? `${Number(Number(item.rent_value).toFixed(6))} ${item.rent_period || 'Days'}` : '-';
                                 let rentPrice = item.rent_price ? `${formatCurrency(item.rent_price, company_info.currency_symbol, company_info.currency_position)} /Per ${item.rent_period ? item.rent_period.replace(/s$/, '') : 'Day'}` : '-';
                                 
                                 let startDate = '-';
@@ -1375,7 +1375,7 @@
                                 : '';
                             const extraMeta = [variantText, item.imei_no ? `IMEI: ${item.imei_no}` : ''].filter(Boolean).join(' · ');
                             const formulaQty = isRentalOrder
-                                ? `${formatCurrency(displayUnitPrice, company_info.currency_symbol, company_info.currency_position)} &times; ${rentMultiplier}`
+                                ? `${formatCurrency(displayUnitPrice, company_info.currency_symbol, company_info.currency_position)} &times; ${item.quantity} &times; ${Number(rentMultiplier.toFixed(6))}`
                                 : `${qtyLabel} ${unitShort} × ${formatCurrency(displayUnitPrice, company_info.currency_symbol, company_info.currency_position)}`;
                             const discountLine = hasDiscount
                                 ? `<div class="sd-bill-disc">Discount (%): ${discountPercentageVal.toFixed(0)} ${discountAmount > 0 ? ' · ' + formatCurrency(discountAmount, company_info.currency_symbol, company_info.currency_position) : ''}</div>`

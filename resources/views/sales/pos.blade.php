@@ -11303,7 +11303,7 @@
                                 <span class="handle-pill"></span>
                                 <span class="pos-pay-title">Payment Method</span>
                                 <span class="pos-pay-value-wrap">
-                                    <span id="posPaySummary">Cash</span>
+                                    <span id="posPaySummary">{{ $isRentalMode ? 'Pay Later' : 'Cash' }}</span>
                                     <span class="handle-caret"><i class="fas fa-chevron-down"></i></span>
                                 </span>
                                 <button type="button" id="paymentPanelMinBtn" class="panel-min-btn d-none"
@@ -11320,18 +11320,18 @@
                                 <div class="setvaluecash" id="paymentSection">
                                     <ul>
                                         <li id="payLaterOption"
-                                            style="display: {{ $isRentalMode || !in_array('pay_later', $payOn, true) ? 'none' : 'block' }};">
-                                            <a href="javascript:void(0);" class="paymentmethod">
-                                                <input type="radio" name="payment_method" value="pending" hidden>
+                                            style="display: {{ !$isRentalMode && !in_array('pay_later', $payOn, true) ? 'none' : 'block' }};">
+                                            <a href="javascript:void(0);" class="paymentmethod{{ $isRentalMode ? ' active' : '' }}">
+                                                <input type="radio" name="payment_method" value="pending" hidden @checked($isRentalMode)>
                                                 <i class="fas fa-history"
                                                     style="font-size: 16px; display: block; margin-bottom: 4px;"></i>
                                                 Pay Later
                                             </a>
                                         </li>
                                         <li style="display: {{ in_array('cash', $payOn, true) ? 'block' : 'none' }};">
-                                            <a href="javascript:void(0);" class="paymentmethod{{ in_array('cash', $payOn, true) ? ' active' : '' }}">
+                                            <a href="javascript:void(0);" class="paymentmethod{{ !$isRentalMode && in_array('cash', $payOn, true) ? ' active' : '' }}">
                                                 <input type="radio" name="payment_method" value="cash" hidden
-                                                    {{ in_array('cash', $payOn, true) ? 'checked' : '' }}>
+                                                    {{ !$isRentalMode && in_array('cash', $payOn, true) ? 'checked' : '' }}>
                                                 <i class="fas fa-money-bill-wave"
                                                     style="font-size: 16px; display: block; margin-bottom: 4px;"></i>
                                                 Cash
@@ -15910,14 +15910,7 @@
         loadLabourItems();
     </script>
     <script>
-        // Charge each started period, anchoring month ends and leap days to the original start.
-        function rentalPeriods(start, end, period) {
-            const years = end.year() - start.year();
-            const count = period === 'year' ? years
-                : period === 'month' ? years * 12 + end.month() - start.month()
-                : end.diff(start, period);
-            return Math.max(1, count + (start.clone().add(count, period).isBefore(end) ? 1 : 0));
-        }
+        @include('sales.rental-periods')
 
         let selectedItems = new Map();
 
@@ -16322,13 +16315,14 @@
 
             function selectPayLaterPayment() {
                 const $payLater = $(".paymentmethod").has("input[name='payment_method'][value='pending']");
-                if (!$payLater.length || $payLater.closest('li').is(':hidden')) {
+                if (!$payLater.length || $payLater.closest('li').css('display') === 'none') {
                     return false;
                 }
                 $("input[name='payment_method']").prop("checked", false);
                 $payLater.find("input[name='payment_method']").prop("checked", true);
                 $(".paymentmethod").removeClass("active");
                 $payLater.addClass("active");
+                $("#posPaySummary").text("Pay Later");
                 resetPosPaymentUi();
                 $(".error_peymentmethod").text("");
                 refreshPosPaymentUi(true);
@@ -16344,7 +16338,23 @@
                 return true;
             }
 
+            function syncPayLaterOption() {
+                const rental = $(".rentalToggle").is(":checked");
+                const available = rental || window.enabledPaymentMethods.includes('pay_later');
+                $("#payLaterOption").toggle(available);
+                if (!available && $("#payLaterOption input").is(":checked")) {
+                    $("#payLaterOption input").prop("checked", false);
+                    $("#payLaterOption .paymentmethod").removeClass("active");
+                    selectDefaultPaymentMethod();
+                }
+            }
+
             function selectDefaultPaymentMethod() {
+                if ($(".rentalToggle").is(":checked")) {
+                    $("#payLaterOption").show();
+                    selectPayLaterPayment();
+                    return;
+                }
                 if (selectPaymentMethodByValue("cash")) {
                     return;
                 }
@@ -16360,6 +16370,7 @@
             }
 
             window.selectPayLaterPayment = selectPayLaterPayment;
+            window.syncPayLaterOption = syncPayLaterOption;
             window.selectPaymentMethodByValue = selectPaymentMethodByValue;
             window.selectDefaultPaymentMethod = selectDefaultPaymentMethod;
 
@@ -16910,6 +16921,7 @@
                         // Uncheck others
                         $(".advanceReceiptToggle").prop("checked", false);
                         $(".rentalToggle").prop("checked", false);
+                        syncPayLaterOption();
                         $(".wholesaleToggle").prop("checked", false);
                         $(".transferToggle").prop("checked", false);
                         $("#deposit_advance_section").hide();
@@ -16954,6 +16966,7 @@
                         // Uncheck others
                         $(".quotationToggle").prop("checked", false);
                         $(".rentalToggle").prop("checked", false);
+                        syncPayLaterOption();
                         $(".wholesaleToggle").prop("checked", false);
                         $(".transferToggle").prop("checked", false);
                         $("#deposit_advance_section").hide();
@@ -16998,17 +17011,7 @@
                             updatePosPageTitle(false);
                         }
 
-                        // Hide Pay Later for rental
-                        $("#payLaterOption").hide();
-
-                        // Clear Pay Later for rental, then pick first available method
-                        if ($("input[name='payment_method']:checked").val() === 'pending') {
-                            $("input[name='payment_method']").prop("checked", false);
-                            $(".paymentmethod").removeClass("active");
-                            if (typeof selectDefaultPaymentMethod === "function") {
-                                selectDefaultPaymentMethod();
-                            }
-                        }
+                        selectDefaultPaymentMethod();
 
                         // ✅ mark rental
                         $("#quotation_status").val("rental");
@@ -17033,11 +17036,8 @@
                             updatePosPageTitle(false);
                         }
 
-                        // Show Pay Later again
-                        if (window.enabledPaymentMethods && window.enabledPaymentMethods.includes(
-                                'pay_later')) {
-                            $("#payLaterOption").show();
-                        }
+                        syncPayLaterOption();
+                        selectDefaultPaymentMethod();
 
                         // ✅ normal sale
                         $("#quotation_status").val("sales");
@@ -17079,6 +17079,7 @@
                         $(".quotationToggle").prop("checked", false);
                         $(".advanceReceiptToggle").prop("checked", false);
                         $(".rentalToggle").prop("checked", false);
+                        syncPayLaterOption();
                         $(".transferToggle").prop("checked", false);
                         $("#deposit_advance_section").hide();
                         if (typeof window.applyPosTransferModeUi === "function") {
@@ -17086,9 +17087,6 @@
                         }
                         $("#quotation_status").val("sales");
                         $("#paymentSection").slideDown();
-                        if (window.enabledPaymentMethods && window.enabledPaymentMethods.includes('pay_later')) {
-                            $("#payLaterOption").show();
-                        }
                     }
 
                     // Barcode lookup cache must refresh — retail payload omits wholesale rates
@@ -17122,6 +17120,7 @@
                         $(".quotationToggle").prop("checked", false);
                         $(".advanceReceiptToggle").prop("checked", false);
                         $(".rentalToggle").prop("checked", false);
+                        syncPayLaterOption();
                         $(".wholesaleToggle").prop("checked", false);
                         $("#deposit_advance_section").hide();
                         $("#quotation_status").val("transfer");
@@ -17328,7 +17327,7 @@
                     let isRentalItem = $(".rentalToggle").is(":checked") && Number(item
                         .is_rent_available) === 1;
                     let rentMultiplier = isRentalItem ? (item.rent_value || 1) : 1;
-                    let enteredAmount = price * (isRentalItem ? rentMultiplier : item.quantity);
+                    let enteredAmount = price * item.quantity * rentMultiplier;
 
                     let baseAmount = enteredAmount;
                     let productGst = 0;
@@ -17948,7 +17947,7 @@
                     totalQty += qty;
                     const price = parseItemPriceValue(item.price);
                     const rental = $('.rentalToggle').is(':checked') && Number(item.is_rent_available) === 1;
-                    const lineGross = price * (rental ? item.rent_value || 1 : qty);
+                    const lineGross = price * qty * (rental ? item.rent_value || 1 : 1);
                     const discPct = parseFloat(item.discount_percentage) || 0;
                     const storedDisc = parseFloat(item.discount_amount);
                     const discountAmount = Number.isFinite(storedDisc) && storedDisc > 0
@@ -18497,10 +18496,10 @@
                             if (!item.rent_start_at || !item.rent_end_at) {
                                 const start = moment().startOf('minute');
                                 item.rent_start_at = start.format('YYYY-MM-DD HH:mm:ss');
-                                item.rent_end_at = start.clone().add(rentMultiplier, item.rent_period).format('YYYY-MM-DD HH:mm:ss');
+                                item.rent_end_at = start.clone().add(rentMultiplier * rentalMinutes[item.rent_period], 'minutes').format('YYYY-MM-DD HH:mm:ss');
                             }
                         }
-                        const productTotal = price * (isRentalItem ? rentMultiplier : item.quantity);
+                        const productTotal = price * item.quantity * rentMultiplier;
 
                         let gstIncludedTotal = productTotal;
                         let discountAmount = 0;
@@ -18561,7 +18560,7 @@
 
                         let rentHtml = '';
                         if (isRentalItem) {
-                            const units = item.rent_value;
+                            const units = Number(Number(item.rent_value).toFixed(6));
                             const rate = formatCurrency(price.toFixed(2), '{{ $currency_symbol }}', '{{ $currency_position }}');
                             const total = formatCurrency(productTotal.toFixed(2), '{{ $currency_symbol }}', '{{ $currency_position }}');
                             rentHtml = `
@@ -18575,9 +18574,11 @@
                                             value="${moment(item.rent_end_at).format('YYYY-MM-DDTHH:mm')}">
                                     </label>
                                     <label class="mb-0 text-capitalize">${item.rent_period}s
-                                        <input type="number" class="form-control form-control-sm rent-input" min="1" step="1" style="width:76px" value="${units}">
+                                        <input type="number" class="form-control form-control-sm rent-input" min="0" step="any" style="width:100px" value="${units}">
                                     </label>
-                                    <small>${rate} / ${item.rent_period} &times; ${units}
+                                    <small>${rentalFullPeriods ? 'Full periods' : 'Utilised time'}
+                                        <svg class="mx-1 align-middle" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+                                        ${item.quantity} &times; ${rate} / ${item.rent_period} &times; ${units}
                                         <strong class="text-success">= ${total}</strong>
                                     </small>
                                     <small class="rent-error text-danger" role="status"></small>
@@ -18704,8 +18705,7 @@
 
                                         <li class="delete-col">
                                             <a href="javascript:void(0);" class="remove-item" data-id="${item.id}" title="Remove item">
-                                                <img src="{{ env('ImagePath') }}/admin/assets/img/icons/delete-2.svg" alt="delete">
-                                                <i class="fas fa-trash-alt pos-del-icon" aria-hidden="true"></i>
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Remove item"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
                                             </a>
                                         </li>
                                     </ul>
@@ -19375,7 +19375,7 @@
 
                 let price = parseItemPriceValue(item.price);
                 const rental = $('.rentalToggle').is(':checked') && Number(item.is_rent_available) === 1;
-                let productTotal = price * (rental ? item.rent_value || 1 : item.quantity);
+                let productTotal = price * item.quantity * (rental ? item.rent_value || 1 : 1);
 
                 const globalGstOption = $("input[name='gst_option']:checked").val();
 
@@ -19866,7 +19866,7 @@
                     let isRentalItem = $(".rentalToggle").is(":checked") && Number(item
                         .is_rent_available) === 1;
                     let rentMultiplier = isRentalItem ? (item.rent_value || 1) : 1;
-                    const itemTotal = price * (isRentalItem ? rentMultiplier : item.quantity);
+                    const itemTotal = price * item.quantity * rentMultiplier;
 
                     // Calculate product GST if applicable
                     let productGstDetails = [];
@@ -24079,10 +24079,12 @@
                 if (!item) return;
 
                 const start = moment(row.querySelector('.rent-start').value, 'YYYY-MM-DDTHH:mm', true);
-                const count = Math.max(1, Math.floor(Number(row.querySelector('.rent-input').value) || 1));
+                const count = Number(row.querySelector('.rent-input').value);
                 const end = this.matches('.rent-end')
                     ? moment(this.value, 'YYYY-MM-DDTHH:mm', true)
-                    : start.clone().add(count, item.rent_period);
+                    : start.clone().add(this.matches('.rent-start')
+                        ? moment(item.rent_end_at).diff(moment(item.rent_start_at), 'minutes')
+                        : Math.round(count * rentalMinutes[item.rent_period]), 'minutes');
 
                 if (!start.isValid() || !end.isValid() || !end.isAfter(start) || end.year() > 9999) {
                     this.value = this.defaultValue;

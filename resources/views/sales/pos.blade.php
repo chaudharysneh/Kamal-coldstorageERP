@@ -7201,6 +7201,11 @@
                                         name="rental_status" value="rental" {{ $isRentalMode ? 'checked' : '' }}>
                             <span>Rental</span>
                         </label>
+                        @if(app('hasPermission')(2, 'edit'))
+                            <a class="storage-launch" href="{{ route('storage.scan') }}" data-storage-open>
+                                <i class="fas fa-qrcode" aria-hidden="true"></i> Scan QR / Outward
+                            </a>
+                        @endif
                             @endif
                     <label class="pos-toolbar-chip" for="wholesaleToggle2">
                         <input class="wholesaleToggle" type="checkbox" id="wholesaleToggle2" value="wholesale">
@@ -11973,6 +11978,7 @@
 
     <!-- Face Scan Modal Component -->
     @include('components.face-scan-modal')
+    @include('sales.storage-dialog')
 @endsection
 @push('js')
     <script>

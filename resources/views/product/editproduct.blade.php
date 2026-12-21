@@ -390,6 +390,7 @@ body.dark .barcode-chip {
     }
 }
 
+        @include('product.rental-styles')
     </style>
     <div class="content">
         {{-- <div class="page-header">
@@ -562,6 +563,10 @@ body.dark .barcode-chip {
                                     <span class="error_branch_id text-danger"></span>
                             </div>
                             </div>
+                            @endif
+                            @php($rentalEnabled = \App\Models\Setting::first()?->rental)
+                            @if($rentalEnabled)
+                                @include('product.rental-fields', ['suffix' => '_top'])
                             @endif
                             <div class="col-12">
                                 <div class="form-group mb-0">
@@ -807,36 +812,8 @@ body.dark .barcode-chip {
                                             <span class="error_conversion_rate text-danger"></span>
                             </div>
                         </div>
-                                    @if(\App\Models\Setting::first()?->rental)
-                                    <div class="col-lg-3 col-sm-6 col-12" style="display: flex; align-items: center;">
-                                        <div class="form-group mb-0 w-100 mt-4 pt-1">
-                                            <label class="custom_check w-100">
-                                                <input type="checkbox" name="is_rent_available" id="is_rent_available" value="1">
-                                                <span class="checkmark"></span> Available for Rent
-                                            </label>
-                            </div>
-                        </div>
-                                    <div class="col-lg-3 col-sm-6 col-12 rental-fields" style="display: none;">
-                            <div class="form-group">
-                                            <label class="form-label-icon"><i class="fa-solid fa-clock"></i> Rent Type</label>
-                                            <select class="select" name="rent_period" id="rent_period">
-                                    <option value="">Select</option>
-                                                <option value="hour">Hour</option>
-                                                <option value="day">Day</option>
-                                                <option value="week">Week</option>
-                                                <option value="month">Month</option>
-                                                <option value="year">Year</option>
-                                </select>
-                                            <span class="error_rent_period text-danger"></span>
-                            </div>
-                        </div>
-                                    <div class="col-lg-3 col-sm-6 col-12 rental-fields" style="display: none;">
-                            <div class="form-group">
-                                            <label class="form-label-icon"><i class="fa-solid fa-indian-rupee-sign"></i> Rent Price</label>
-                                            <input type="number" name="rent_price" id="rent_price" class="form-control decimal-2" min="0" step="0.01">
-                                            <span class="error_rent_price text-danger"></span>
-                            </div>
-                        </div>
+                                    @if($rentalEnabled)
+                                        @include('product.rental-fields', ['suffix' => ''])
                                     @endif
                             </div>
                         </div>
@@ -1562,17 +1539,7 @@ body.dark .barcode-chip {
             });
             $(document).on("change", "#category_id", applyWarrantyDefaults);
 
-            // Rental fields toggle logic
-            $(document).on("change", "#is_rent_available", function() {
-                if ($(this).is(":checked")) {
-                    $(".error_price").text("");
-                    $(".rental-fields").show();
-                } else {
-                    $(".rental-fields").hide();
-                    $("#rent_period").val("").trigger("change");
-                    $("#rent_price").val("");
-                }
-            });
+            @include('product.rental-sync')
 
             $(document).ready(function() {
                 $(document).on('click', '.submit', function(e) {
@@ -2098,7 +2065,7 @@ body.dark .barcode-chip {
                         $('#is_rent_available').prop('checked', isRental).trigger('change');
                         if (isRental) {
                             $('#rent_period').val(product.rent_period).trigger('change');
-                            $('#rent_price').val(product.rent_price);
+                            $('#rent_price').val(product.rent_price).trigger('input');
                         }
                         $('#purchase_price').val(product.purchase_price ?? '');
                         $('#mrp').val(product.mrp);

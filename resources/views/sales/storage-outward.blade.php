@@ -159,6 +159,8 @@ start?.addEventListener('click',async()=>{
     } catch {notice('Camera unavailable. Use HTTPS or localhost and allow camera access, or use a USB scanner.')}
     finally {start.disabled=false}
 });
+// Browsers may defer the first print until page load and return from print() early.
+window.addEventListener('afterprint', () => document.querySelector('#labels').replaceChildren());
 async function printRows(rows) {
     const labels=document.querySelector('#labels');
     const total=rows.reduce((sum,row)=>sum+Number(row.dataset.total),0);
@@ -181,10 +183,16 @@ async function printRows(rows) {
         offset=end;
     }
     try {
+        if (document.readyState !== 'complete') {
+            await new Promise(resolve => window.addEventListener('load', resolve, {once:true}));
+        }
         await Promise.all([...labels.querySelectorAll('img')].map(img=>img.decode()));
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         window.print();
-    } catch {alert('QR images could not load. Please retry.')}
-    finally {labels.replaceChildren()}
+    } catch {
+        labels.replaceChildren();
+        alert('QR images could not load. Please retry.');
+    }
 }
 document.querySelector('#printAll')?.addEventListener('click',()=>printRows(batches));
 for (const row of batches) {

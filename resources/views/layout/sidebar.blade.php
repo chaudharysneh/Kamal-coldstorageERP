@@ -469,7 +469,7 @@
                     @endif
 
                     {{-- Manufacturing ERP --}}
-                    @if (app('hasPermission')(49, 'view') || app('hasPermission')(49, 'add'))
+                    {{-- @if (app('hasPermission')(49, 'view') || app('hasPermission')(49, 'add'))
                         <li class="submenu sidebar-module">
                             <a href="javascript:void(0);">
                                 <i class="fas fa-cogs"></i>
@@ -490,7 +490,7 @@
                                 @endif
                             </ul>
                         </li>
-                    @endif
+                    @endif --}}
 
                     @if (app('hasPermission')(40, 'view') || app('hasPermission')(40, 'add'))
                         <li class="submenu sidebar-module">
@@ -524,14 +524,14 @@
                     @endif
 
                     @if ($user && strtolower((string) $user->role) === 'admin')
-                        <li class="sidebar-module sidebar-module-link">
+                        {{-- <li class="sidebar-module sidebar-module-link">
                             <a href="{{ route('inventory.branch-history') }}"
                                data-search="branch product history barcode stock quantity inventory erp"
                                class="{{ request()->routeIs('inventory.branch-history*') ? 'active' : '' }}">
                                 <i class="fas fa-code-branch"></i>
                                 <span>Branch Product History</span>
                             </a>
-                        </li>
+                        </li> --}}
                     @endif
 
                     {{-- Returns --}}
@@ -563,7 +563,7 @@
 
 
                 {{-- ====== CRM ====== --}}
-                @if ($showCrmSection)
+                {{-- @if ($showCrmSection)
                     <li class="submenu sidebar-category sidebar-category-crm">
                         <a href="javascript:void(0);">
                             <i class="fas fa-user-friends"></i>
@@ -571,7 +571,7 @@
                             <span class="menu-arrow"></span>
                         </a>
                         <ul>
-                    {{-- Customers --}}
+                    <!-- Customers -->
                     @if (app('hasPermission')(9, 'view') || app('hasPermission')(9, 'add'))
                         <li class="submenu sidebar-module">
                             <a href="javascript:void(0);">
@@ -589,7 +589,7 @@
                         </li>
                     @endif
 
-                    {{-- Manage Leads --}}
+                    <!-- Manage Leads -->
                     @if (app('hasPermission')(32, 'view') || app('hasPermission')(32, 'add'))
                         <li class="submenu sidebar-module">
                             <a href="javascript:void(0);">
@@ -607,7 +607,7 @@
                         </li>
                     @endif
 
-                    {{-- Follow Ups --}}
+                    <!-- Follow Ups -->
                     @if (app('hasPermission')(30, 'view') || app('hasPermission')(30, 'add'))
                         <li class="submenu sidebar-module">
                             <a href="javascript:void(0);">
@@ -625,7 +625,7 @@
                         </li>
                     @endif
 
-                    {{-- Meetings --}}
+                    <!-- Meetings -->
                     @if (app('hasPermission')(31, 'view') || app('hasPermission')(31, 'add'))
                         <li class="submenu sidebar-module">
                             <a href="javascript:void(0);">
@@ -643,7 +643,7 @@
                         </li>
                     @endif
 
-                    {{-- Tickets --}}
+                    <!-- Tickets -->
                     @if (app('hasPermission')(33, 'view') || app('hasPermission')(33, 'add'))
                         <li class="submenu sidebar-module">
                             <a href="javascript:void(0);">
@@ -662,7 +662,7 @@
                     @endif
                         </ul>
                     </li>
-                @endif
+                @endif --}}
                  {{-- ====== ACCOUNTING ====== --}}
                 @if ($showAccountingSection)
                     <li class="submenu sidebar-category sidebar-category-accounting">
@@ -1011,7 +1011,7 @@
                 @endif
 
                 {{-- My Branch — only visible when plan allows multiple branches --}}
-                @if (auth()->user()->role === 'admin' && canUseBranches())
+                {{-- @if (auth()->user()->role === 'admin' && canUseBranches())
                     <li class="submenu sidebar-module">
                         <a href="javascript:void(0);">
                             <i class="fa fa-code-branch"></i>
@@ -1023,7 +1023,7 @@
                             <li><a href="{{ route('subbranch.add') }}">New Branch</a></li>
                         </ul>
                     </li>
-                @endif
+                @endif --}}
                     </ul>
                 </li>
                 @endif
@@ -1040,9 +1040,9 @@
                             @if ($canViewSettings && in_array(auth()->user()->role, ['admin', 'sub-admin']))
                                 <li><a href="{{ route('plans.myplan') }}">My Plan Details</a></li>
                             @endif
-                            @if ($canOpenChat)
+                            {{-- @if ($canOpenChat)
                                 <li><a href="{{ route('branch-chat.index') }}" @class(['active' => request()->routeIs('branch-chat.*')])>Team Chat</a></li>
-                            @endif
+                            @endif --}}
                             @if ($user?->role === 'admin')
                                 <li><a href="{{ route('activity-log.index') }}" @class(['active' => request()->routeIs('activity-log.*')])>Track Activity</a></li>
                             @endif

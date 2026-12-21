@@ -1658,7 +1658,7 @@
                     </div>
                 </div> -->
 
-                @if (canUseBranches())
+                {{-- @if (canUseBranches())
                 <div class="me-1" id="subBranchContainer" style="display: none;">
                     <div class="d-flex align-items-center">
                         <select id="subBrandSelect" class="form-select form-select-sm" style="width: 300px;">
@@ -1666,7 +1666,7 @@
                         <div id="currentSelection" class="ms-2 text-muted d-none" style="font-size: 12px;"></div>
                     </div>
                 </div>
-                @endif
+                @endif --}}
             @endif
 
 
@@ -1897,11 +1897,11 @@
                         <a class="dropdown-item d-flex align-items-center py-2" href="{{ route('setting.generalsettings') }}" style="font-size: 14px; font-weight: 500;">
                             <i class="fa fa-cog text-warning me-2" style="font-size: 16px; width: 20px; text-align: center;"></i> Settings
                         </a>
-                        @if (canUseBranches())
+                        {{-- @if (canUseBranches())
                         <a class="dropdown-item new_branch d-flex align-items-center py-2" href="{{ route('subbranch.list') }}" style="font-size: 14px; font-weight: 500;">
                             <i class="fa fa-layer-group text-info me-2" style="font-size: 16px; width: 20px; text-align: center;"></i> My Branch
                         </a>
-                        @endif
+                        @endif --}}
                     @endif
                     <hr class="m-0">
                     <a class="dropdown-item logout d-flex align-items-center py-2" href="{{ route('logout') }}" style="font-size: 14px; font-weight: 500;">
@@ -1981,9 +1981,9 @@
             <a class="dropdown-item" href="{{ url('/change-password') }}">Change Password</a>
             @if ($user->role === 'admin')
                 <a class="dropdown-item" href="{{ route('setting.generalsettings') }}">Settings</a>
-                @if (canUseBranches())
+                {{-- @if (canUseBranches())
                 <a class="dropdown-item new_branch" href="{{ route('subbranch.list') }}">My Branch</a>
-                @endif
+                @endif --}}
             @endif
             <a class="dropdown-item" href="{{ route('logout') }}">Logout</a>
         </div>

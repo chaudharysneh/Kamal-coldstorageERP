@@ -20134,11 +20134,12 @@
                                 denyButtonText: 'Print invoice',
                                 showCancelButton: storageBill,
                                 cancelButtonText: 'Done',
-                                confirmButtonColor: "#e68022",
-                                preConfirm: () => {
-                                    if (storageBill) window.open('/storage-orders/' + savedId + '#print', '_blank', 'noopener');
-                                }
+                                confirmButtonColor: "#e68022"
                             }).then(function(result) {
+                                if (storageBill && result.isConfirmed) {
+                                    window.openStorageLabelPrint(savedId);
+                                    return;
+                                }
                                 if ((!storageBill || result.isDenied) && typeof window.openPosInvoicePrintModal === 'function') {
                                     window.openPosInvoicePrintModal(savedId, { autoPrint: true });
                                 }

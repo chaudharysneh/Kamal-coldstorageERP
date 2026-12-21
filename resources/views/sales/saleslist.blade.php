@@ -398,6 +398,26 @@
             gap: 2px;
         }
 
+        #order-table .order-mobile-summary:has(.storage-tools) {
+            display:grid;
+            grid-template-columns: minmax(0,auto) auto;
+            justify-content:start;
+            align-items:center;
+            gap:5px;
+        }
+        #order-table .storage-tools {grid-column:1/-1;grid-row:2;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:100%}
+        #order-table .storage-tools a {display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12px;line-height:1.3;text-decoration:none!important;max-width:100%}
+        #order-table .storage-balance {background:#e2f6ed;color:#096348!important;border-radius:8px;padding:4px 7px;white-space:normal}
+        #order-table .storage-balance.partial {background:#fff1d9;color:#894600!important}
+        #order-table .storage-balance.complete {background:#edf0f7;color:#354663!important}
+        #order-table .storage-balance:hover {text-decoration:underline!important}
+        #order-table .storage-tools .storage-print {background:#192743!important;color:#fff!important;border-radius:6px;padding:7px 11px;white-space:nowrap}
+        #order-table .storage-tools .storage-print:hover {background:#324c79!important}
+        #order-table .storage-print i {color:inherit!important}
+        #order-table .storage-info {background:none;border:0;color:#506685;padding:2px;line-height:1}
+        #order-table .storage-info:hover {color:#ad5100}
+        #order-table .sl-card-meta:has(.storage-tools) {flex-wrap:wrap}
+        #order-table .sl-card-meta .storage-tools {flex:0 0 100%;flex-direction:row;align-items:center;flex-wrap:wrap}
         .order-mobile-link {
             color: inherit;
             text-decoration: none;
@@ -4567,9 +4587,10 @@
             if (!order.storage_reference) return '';
             const status = {fully_returned:'Completed', partially_returned:'Partially Delivered'}[order.return_status] || 'Active';
             const left = (order.order_items || []).reduce((sum, line) => sum + Number(line.quantity) - Number(line.rental_quantity || 0), 0);
-            return `<div class="mt-1 small" style="white-space:normal">
-                <a href="/storage-orders/${order.id}" class="text-primary">${status} &middot; ${left} left</a><br>
-                <a href="/storage-orders/${order.id}#print" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">Print QR</a></div>`;
+            const tone = {fully_returned:'complete', partially_returned:'partial'}[order.return_status] || '';
+            return `<div class="storage-tools">
+                <a href="/storage-orders/${order.id}" class="storage-balance ${tone}" title="View stock and history">${status} &middot; ${left} left</a>
+                <a href="/storage-orders/${order.id}#print" target="_blank" rel="noopener" class="storage-print"><i class="fas fa-qrcode" aria-hidden="true"></i>Print QR</a></div>`;
         }
 
         function buildSalesActionDropdown(order, currentStatus) {
@@ -7138,7 +7159,9 @@ $('#paymentHistoryList').html(historyHtml);
                                         <span class="order-mobile-customer">${orderPartyName(order, 'N/A')}</span>
 
                                         <a href="/sales-details/${order.id}" class="order-mobile-link">${order.order_number || ''}</a>${storageLinks(order)}
-                                        <i class="fas fa-exclamation-circle text-danger ms-1 view-order-products" data-order-id="${order.id}" style="cursor: pointer;" title="View Products"></i>
+                                        ${order.storage_reference
+                                            ? `<button type="button" class="storage-info view-order-products" data-order-id="${order.id}" aria-label="View Products" title="View Products"><i class="fas fa-info-circle" aria-hidden="true"></i></button>`
+                                            : `<i class="fas fa-exclamation-circle text-danger ms-1 view-order-products" data-order-id="${order.id}" style="cursor: pointer;" title="View Products"></i>`}
                                     </div>`,
                                     `<button class="mobile-toggle-btn-table" onclick="toggleTableRowDetails('${order.id}')" data-order-id="${order.id}">
                                     <span class="toggle-icon">+</span>

@@ -17,6 +17,11 @@ section.active{border-color:#ed922f;box-shadow:0 0 0 2px #ffdfbd}
 .sales-back{display:inline-flex;align-items:center;gap:8px}
 .sales-back:hover{background:#30456e;border-color:#30456e}
 .sales-back:focus-visible{outline:3px solid #e68022;outline-offset:3px}
+.scan-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#start{background:#192743;color:#fff;border-color:#192743;min-height:44px}
+#start:hover{background:#30456e}
+#scan-count{background:#def5e9;color:#095a40;border-radius:9px;padding:9px 11px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:600px){.scan-actions{flex-basis:100%}#start,#scan-count{font-size:14px;padding:10px}}
 #scan{flex:1;min-width:165px}#camera{max-width:360px;margin:10px auto}#message{color:#a03c07;font-weight:600}
 .metrics{display:grid;grid-template-columns:repeat(3,1fr);background:#f3f6fa;margin:14px 0;border-radius:10px}
 .metrics div{padding:12px}.metrics b{display:block;font-size:22px}.metrics div:last-child{color:#087454}
@@ -51,7 +56,10 @@ main{display:none}body{background:white;color:black}#labels{display:block}
 <h2>Scan QR / Outward</h2>
 <p class="muted">Each scan adds one bag. Check the count before handing over stock.</p>
 <form id="reader"><input id="scan" placeholder="Scan or paste label code" autocomplete="off" aria-label="Storage QR code"><button>Add scan</button>
-<button type="button" id="start">Camera</button></form>
+<div class="scan-actions">
+    <button type="button" id="start">Camera</button>
+    <output id="scan-count" aria-live="polite" aria-atomic="true">Scanned: 0</output>
+</div></form>
 <div id="camera"></div><p role="status" id="message"></p>
 </section>
 @endif
@@ -102,6 +110,12 @@ function preview(row) {
     const valid = Number.isInteger(count) && count > 0 && count <= left;
     row.querySelector('.after').textContent = valid ? 'After outward: ' + (left-count) : count ? 'Enter 1 to ' + left : '';
     row.querySelector('.confirm').disabled = !valid;
+    const counter = document.querySelector('#scan-count');
+    const current = batches.find(b => Number(b.querySelector('.qty')?.value) > 0);
+    const input = current?.querySelector('.qty');
+    if (counter) counter.textContent = input?.checkValidity()
+        ? 'Scanned: ' + input.value + ' / ' + current.dataset.left
+        : 'Scanned: 0';
 }
 function addScan(raw) {
     if (busy) return;
@@ -122,7 +136,7 @@ function addScan(raw) {
     qty.value = Number(qty.value)+1;
     batches.forEach(b=>b.classList.toggle('active', b===row));
     preview(row);
-    notice(row.querySelector('h2').textContent+' | Count: '+qty.value+' of '+row.dataset.left);
+    notice(row.querySelector('h2').textContent);
 }
 reader?.addEventListener('submit',event=>{event.preventDefault();addScan(scan.value);scan.value='';scan.focus()});
 start?.addEventListener('click',async()=>{

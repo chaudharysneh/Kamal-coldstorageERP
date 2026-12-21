@@ -2247,7 +2247,7 @@ class SalesController extends Controller
                 $product = $products->get($item['product_id']);
                 $isRentalItem = ($item['is_rental'] ?? 0) == 1;
                 $rentMultiplier = $isRentalItem ? max(1, (float) ($item['rent_value'] ?? 1)) : 1;
-                $baseAmount = ((float) ($item['price'] ?? 0)) * ((float) ($item['quantity'] ?? 0)) * $rentMultiplier;
+                $baseAmount = ((float) ($item['price'] ?? 0)) * ($isRental && $isRentalItem ? $rentMultiplier : (float) ($item['quantity'] ?? 0));
                 $itemDiscountAmount = (float) ($item['discount_amount'] ?? 0);
                 
                 $inclusiveGst = $this->inclusiveGstDetails($baseAmount, $product, $globalWithGst);
@@ -2821,7 +2821,7 @@ class SalesController extends Controller
                 $isRentalItem = ($item['is_rental'] ?? 0) == 1;
                 $rentMultiplier = $isRentalItem ? max(1, (float) ($item['rent_value'] ?? 1)) : 1;
                 $discountAmount = $item['discount_amount'] ?? 0;
-                $subTotal = $price * $quantity * $rentMultiplier;
+                $subTotal = $price * ($isRental && $isRentalItem ? $rentMultiplier : $quantity);
                 
                 $globalWithGst = ($request->gst_option === 'without' || $request->gst_option === 'without_gst') ? false : true;
                 $inclusiveGst = $this->inclusiveGstDetails($subTotal, $product, $globalWithGst);
@@ -4768,7 +4768,7 @@ public function update_sale(Request $request)
                 $discountPercent = $request->discounts[$index] ?? 0;
                 $rentMultiplier = $isRentalItem ? max(1, (float) ($request->rent_value[$index] ?? 1)) : 1;
                 $price = floatval($request->prices[$index] ?? $product->price);
-                $baseProductTotal = $price * $quantity * $rentMultiplier;
+                $baseProductTotal = $price * ($isRental && $isRentalItem ? $rentMultiplier : $quantity);
 
                 $itemDiscountAmount = $baseProductTotal * ($discountPercent / 100);
                 $productTotal = max(0, $baseProductTotal - $itemDiscountAmount);
@@ -4798,7 +4798,7 @@ public function update_sale(Request $request)
                 $isRentalItem = $isRental || !empty($request->rent_value[$index]);
                 $rentMultiplier = $isRentalItem ? max(1, (float) ($request->rent_value[$index] ?? 1)) : 1;
                 
-                $baseProductTotal = $price * $quantity * $rentMultiplier;
+                $baseProductTotal = $price * ($isRental && $isRentalItem ? $rentMultiplier : $quantity);
                 $globalWithGst = ($request->gst_option === 'without' || $request->gst_option === 'without_gst') ? false : true;
                 $inclusiveGst = $this->inclusiveGstDetails((float) $baseProductTotal, $product, $globalWithGst);
                 $itemGstAmount = $inclusiveGst['total'];
@@ -5153,7 +5153,7 @@ public function update_sale(Request $request)
                 $rentMultiplier = $isRentalItem ? max(1, (float) ($request->rent_value[$index] ?? 1)) : 1;
 
                 $discountAmount = (float) ($request->discounts[$index] ?? 0);
-                $subTotal = $price * $quantity * $rentMultiplier;
+                $subTotal = $price * ($isRental && $isRentalItem ? $rentMultiplier : $quantity);
                 $globalWithGst = ($request->gst_option === 'without' || $request->gst_option === 'without_gst') ? false : true;
                 $inclusiveGst = $this->inclusiveGstDetails((float) $subTotal, $product, $globalWithGst);
                 $itemGstAmount = $inclusiveGst['total'];

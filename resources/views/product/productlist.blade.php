@@ -736,7 +736,7 @@
         }
 
         /* Long text columns should wrap cleanly */
-        table.datanew tbody td:nth-child(1),
+        table.datanew tbody td.pl-name-cell,
         table.datanew tbody td:nth-child(5),
         table.datanew tbody td:nth-child(7),
         table.datanew tbody td:nth-child(10) {
@@ -1006,13 +1006,13 @@
 
             /* Hide the Details toggle column on desktop */
             table.datanew thead th.details-column,
-            table.datanew tbody td:nth-child(2) {
+            table.datanew tbody td.pl-details-cell {
                 display: none !important;
             }
 
             /* Desktop column sizing to avoid extra white gaps */
-            table.datanew thead th:nth-child(1),
-            table.datanew tbody td:nth-child(1) {
+            table.datanew thead th.pl-name-header,
+            table.datanew tbody td.pl-name-cell {
                 width: 24% !important;
             }
 
@@ -1062,7 +1062,7 @@
         /* Desktop (1025px and above): hide Details toggle column */
         @media (min-width: 1025px) {
             table.datanew thead th.details-column,
-            table.datanew tbody td:nth-child(2) {
+            table.datanew tbody td.pl-details-cell {
                 display: none !important;
             }
 
@@ -1098,12 +1098,12 @@
         @media (max-width: 1024.98px), (width: 1032px) and (height: 1376px), (width: 1280px) and (height: 800px) {
 
             table.datanew thead th:nth-child(n+3),
-            table.datanew tbody td:nth-child(n+3) {
+            table.datanew tbody td:not(.pl-name-cell):not(.pl-details-cell) {
                 display: none !important;
             }
 
             table.datanew thead th.details-column,
-            table.datanew tbody td:nth-child(2) {
+            table.datanew tbody td.pl-details-cell {
                 display: table-cell !important;
                 text-align: center;
                 vertical-align: top !important;
@@ -1123,14 +1123,14 @@
             }
 
             /* Add these styles for product name wrapping */
-            table.datanew tbody td:first-child {
+            table.datanew tbody td.pl-name-cell {
                 /* display: flex !important; */
                 align-items: center !important;
                 max-width: calc(100vw - 100px) !important;
                 /* Adjust based on your layout */
             }
 
-            table.datanew tbody td:first-child a {
+            table.datanew tbody td.pl-name-cell a {
                 /* display: -webkit-box !important; */
                 display: -ms-flexbox !important;
                 /* display: flex !important; */
@@ -1147,7 +1147,7 @@
             }
 
             /* For the product name text specifically */
-            table.datanew tbody td:first-child a[style*="font-weight: 500"] {
+            table.datanew tbody td.pl-name-cell a[style*="font-weight: 500"] {
                 display: inline-block !important;
                 max-width: calc(100% - 70px) !important;
                 /* Account for image width */
@@ -1160,7 +1160,7 @@
             }
 
             /* If you want to limit to 2 lines with ellipsis */
-            table.datanew tbody td:first-child a.product-name {
+            table.datanew tbody td.pl-name-cell a.product-name {
                 display: -webkit-box !important;
                 -webkit-line-clamp: 2 !important;
                 -webkit-box-orient: vertical !important;
@@ -1227,7 +1227,7 @@
 
             /* Make sure details column is visible and properly sized */
             table.datanew thead th.details-column,
-            table.datanew tbody td:nth-child(2) {
+            table.datanew tbody td.pl-details-cell {
                 display: table-cell !important;
                 width: 60px !important;
                 min-width: 60px !important;
@@ -1249,7 +1249,7 @@
             }
 
             /* Adjust product name width for tablet */
-            table.datanew tbody td:first-child a[style*="font-weight: 500"] {
+            table.datanew tbody td.pl-name-cell a[style*="font-weight: 500"] {
                 max-width: calc(100% - 80px) !important;
                 font-size: 14px !important;
             }
@@ -1540,7 +1540,7 @@
         }
 
         @media (max-width: 1024.98px), (width: 1032px) and (height: 1376px), (width: 1280px) and (height: 800px) {
-            .pl-page table.datanew tbody tr > td:not(:first-child):not(.dataTables_empty),
+            .pl-page table.datanew tbody tr > td:not(.pl-name-cell):not(.dataTables_empty),
             .pl-page table.datanew .pl-row-head,
             .pl-page table.datanew .pl-details {
                 display: none !important;
@@ -1923,7 +1923,7 @@
                 border: 0 !important;
                 box-shadow: none !important;
             }
-            .pl-page table.datanew tbody > tr > td:first-child {
+            .pl-page table.datanew tbody > tr > td.pl-name-cell {
                 display: block !important;
                 width: 100% !important;
                 min-width: 0;
@@ -1980,7 +1980,7 @@
                 border: 0 !important;
                 box-shadow: none !important;
             }
-            .pl-page table.datanew tbody tr > td:first-child {
+            .pl-page table.datanew tbody tr > td.pl-name-cell {
                 display: block !important;
                 flex: 1 1 auto;
                 min-width: 0;
@@ -1988,7 +1988,7 @@
                 width: auto !important;
                 padding: 0 !important;
             }
-            .pl-page table.datanew tbody tr > td:nth-child(2) {
+            .pl-page table.datanew tbody tr > td.pl-details-cell {
                 flex: 0 0 34px;
                 width: 34px !important;
                 min-width: 34px !important;
@@ -3213,8 +3213,8 @@
                 min-width: 0;
             }
 
-            .pl-page table.datanew thead th:nth-child(1),
-            .pl-page table.datanew tbody td:nth-child(1) {
+            .pl-page table.datanew thead th.pl-name-header,
+            .pl-page table.datanew tbody td.pl-name-cell {
                 width: 230px !important;
                 min-width: 230px !important;
                 white-space: normal !important;
@@ -3222,8 +3222,8 @@
                 overflow-wrap: break-word !important;
             }
 
-            .pl-page table.datanew thead th:nth-child(2),
-            .pl-page table.datanew tbody td:nth-child(2) {
+            .pl-page table.datanew thead th.details-column,
+            .pl-page table.datanew tbody td.pl-details-cell {
                 width: 56px !important;
                 min-width: 56px !important;
             }
@@ -3350,8 +3350,8 @@
             overflow-wrap: normal !important;
         }
 
-        .pl-page table.datanew.pl-has-extra > thead > tr > th:nth-child(1),
-        .pl-page table.datanew.pl-has-extra > tbody > tr > td:nth-child(1) {
+        .pl-page table.datanew.pl-has-extra > thead > tr > th.pl-name-header,
+        .pl-page table.datanew.pl-has-extra > tbody > tr > td.pl-name-cell {
             min-width: 240px !important;
             white-space: normal !important;
         }
@@ -4085,7 +4085,7 @@
                     <table class="table datanew" data-manual-datatable data-manual-draggable-columns>
                         <thead>
                             <tr>
-                                <th>
+                                <th class="pl-name-header">
                                     <span class="d-inline-flex align-items-center gap-2">
                                         <input type="checkbox" id="plSelectAll" title="Select all on this page" aria-label="Select all products on this page">
                                         <span class="pl-product-name-heading">Product Name</span>
@@ -5587,6 +5587,9 @@
                 "ordering": false,
                 "dom": 't',
                 "createdRow": function(row) {
+                    // Keep cell styles attached to their content when saved column order is restored.
+                    $(row).children('td').has('.pl-row-head').addClass('pl-name-cell');
+                    $(row).children('td').has('.toggle-details').addClass('pl-details-cell');
                     var id = $(row).find('.pl-product-select').first().data('id');
                     if (id) {
                         $(row)

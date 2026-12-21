@@ -3818,8 +3818,8 @@ $(document).on('blur', '#tds-percentage-input', function() {
                                 const isRentalItem = $('.rentalToggle').is(':checked') && Number($row.data('rent')) === 1;
                                 const rentMultiplier = isRentalItem ? (parseFloat($row.find('.rent-input').val()) || 1) : 1;
 
-                                // Total line amount (GST-exclusive base price × qty × rentMultiplier)
-                                const subTotal = quantity * price * rentMultiplier;
+                                // Rental rates cover the full quantity for each period.
+                                const subTotal = price * (isRentalItem ? rentMultiplier : quantity);
 
                                 // Show or hide rental UI
                                 if (isRentalItem) {

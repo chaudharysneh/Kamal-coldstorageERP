@@ -683,6 +683,17 @@
                     },
                     success: function(response) {
                         const sale = response.sales || {};
+                        // Preserve previously issued rentals, including older quantity-based charges.
+                        const lineBase = item => {
+                            const rate = Number(item.price || 0);
+                            if (sale.rental_status !== 'rental' && sale.quotation_status !== 'rental') {
+                                return rate * Number(item.quantity || 0);
+                            }
+                            if (item.total_amount != null) {
+                                return Number(item.total_amount) + Number(item.discount_amount || 0) - Number(item.product_gst_total || 0);
+                            }
+                            return rate * Math.max(1, Number(item.rent_value) || 1);
+                        };
                         const quotationStatus = sale.quotation_status || 'sales';
                         const isAdvanceReceipt = quotationStatus === 'advance_receipt';
                         const isQuotationSale  = quotationStatus === 'quotation';
@@ -855,19 +866,11 @@
                         const items      = response.order_items || [];
                         const shippingCharge = parseFloat(response.order?.shipping || sale.shipping || 0);
                         const productSubtotal = items.reduce((sum, item) => {
-                            let rentMultiplier = 1;
-                            if ((sale.rental_status === 'rental' || sale.quotation_status === 'rental') && {{ optional(\App\Models\Setting::first())->rental ? 'true' : 'false' }}) {
-                                rentMultiplier = parseInt(item.rent_value) || 1;
-                            }
-                            return sum + (parseFloat(item.price || 0) * parseFloat(item.quantity || 0) * rentMultiplier);
+                            return sum + (lineBase(item));
                         }, 0);
                         // Recalculate GST portion using EXCLUSIVE logic (price is base price)
                         const productGstTotal = items.reduce((sum, item) => {
-                            let rentMultiplier = 1;
-                            if ((sale.rental_status === 'rental' || sale.quotation_status === 'rental') && {{ optional(\App\Models\Setting::first())->rental ? 'true' : 'false' }}) {
-                                rentMultiplier = parseInt(item.rent_value) || 1;
-                            }
-                            const baseTotal = parseFloat(item.price || 0) * parseFloat(item.quantity || 0) * rentMultiplier;
+                            const baseTotal = lineBase(item);
                             if (Array.isArray(item.product_tax) && item.product_tax.length > 0) {
                                 const totalRate = item.product_tax.reduce((s, tax) => s + parseFloat(tax.tax_rate || 0), 0);
                                 return sum + Math.round(baseTotal * (totalRate / 100) * 100) / 100;
@@ -1260,7 +1263,7 @@
 
                             let calculatedItemGst = 0;
                             if (Array.isArray(item.product_tax) && item.product_tax.length > 0) {
-                                const baseAmountForTax = parseFloat(item.price || 0) * parseFloat(item.quantity || 0) * rentMultiplier;
+                                const baseAmountForTax = lineBase(item);
                                 const totalRate = item.product_tax.reduce((s, t) => s + parseFloat(t.tax_rate || 0), 0);
                                 const totalItemGst = baseAmountForTax * (totalRate / 100);
 
@@ -1320,7 +1323,7 @@
                             // show only when > 0
                             const showDiscountPercentage = discountPercentageValue > 0;
                             // Total column: baseLineTotal + calculatedItemGst - discountAmount
-                            const baseLineTotal = parseFloat(item.price || 0) * parseFloat(item.quantity || 0) * rentMultiplier;
+                            const baseLineTotal = lineBase(item);
                             const rowFinalTotal = baseLineTotal + calculatedItemGst - discountAmount;
                             const totalAmount = formatCurrency(rowFinalTotal, company_info
                                 .currency_symbol, company_info.currency_position);

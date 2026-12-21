@@ -1565,6 +1565,7 @@ body.dark .barcode-chip {
             // Rental fields toggle logic
             $(document).on("change", "#is_rent_available", function() {
                 if ($(this).is(":checked")) {
+                    $(".error_price").text("");
                     $(".rental-fields").show();
                 } else {
                     $(".rental-fields").hide();
@@ -1585,19 +1586,12 @@ body.dark .barcode-chip {
                         }
                         $('.error_quantity').text('');
 
-                        let price = $('#price').val();
-                        let hasError = false;
-
-                        if (price === '' || price === null || price === undefined) {
+                        const price = $('#price').val();
+                        if (!$('#is_rent_available').is(':checked') && (price == null || price === '')) {
                             $('.error_price').text('Price is required.');
-                            hasError = true;
-                        } else {
-                            $('.error_price').text('');
-                        }
-
-                        if (hasError) {
                             return;
                         }
+                        $('.error_price').text('');
                     }
 
                     if (itemType === 'variant') {
@@ -2100,6 +2094,12 @@ body.dark .barcode-chip {
                         $('#quantity').val(product.quantity);
                         $('#minimum_stock_qty').val(product.minimum_stock_qty ?? 0);
                         $('#price').val(product.price);
+                        const isRental = Number(product.is_rent_available) === 1;
+                        $('#is_rent_available').prop('checked', isRental).trigger('change');
+                        if (isRental) {
+                            $('#rent_period').val(product.rent_period).trigger('change');
+                            $('#rent_price').val(product.rent_price);
+                        }
                         $('#purchase_price').val(product.purchase_price ?? '');
                         $('#mrp').val(product.mrp);
                         if (typeof window.syncMrpMarkupPercentFromMrp === 'function') {

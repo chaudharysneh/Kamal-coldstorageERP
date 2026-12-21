@@ -5490,8 +5490,6 @@
                 height: 12px;
             }
 
-            #pos-right-panel .product-lists .rental-datetime,
-            #pos-right-panel .product-lists .rent-box,
             #pos-right-panel .product-lists .serial-no-box,
             #pos-right-panel .below-purchase-warning {
                 display: none !important;
@@ -14537,6 +14535,7 @@
                 return;
             }
             selectedItems.forEach(function(item) {
+                if ($('.rentalToggle').is(':checked') && Number(item.is_rent_available) === 1) return;
                 if (enableWholesale) {
                     if (item.regular_price === undefined || item.regular_price === null || item.regular_price === '') {
                         item.regular_price = item.price;
@@ -15051,7 +15050,7 @@
                     $checkIcon: null,
                     isRentAvailable: Number(product.is_rent_available || 0),
                     rentPeriod: product.rent_period || null,
-                    rentPrice: product.rent_price || null,
+                    rentPrice: product.rent_price ?? null,
                     variant_id: product.matched_variant_id || product.variant_id || null,
                     _priceResolved: true
                 };
@@ -15205,7 +15204,7 @@
                 $checkIcon: null,
                 isRentAvailable: Number(product.is_rent_available || 0),
                 rentPeriod: product.rent_period || null,
-                rentPrice: product.rent_price || null,
+                rentPrice: product.rent_price ?? null,
                 variant_id: product.matched_variant_id || product.variant_id || null,
                 rateColor: singleRateColor || null,
                 rateBarcode: singleRateSource?.barcode || (fromBarcode ? product.matched_barcode : null),
@@ -15905,6 +15904,15 @@
         loadLabourItems();
     </script>
     <script>
+        // Charge each started period, anchoring month ends and leap days to the original start.
+        function rentalPeriods(start, end, period) {
+            const years = end.year() - start.year();
+            const count = period === 'year' ? years
+                : period === 'month' ? years * 12 + end.month() - start.month()
+                : end.diff(start, period);
+            return Math.max(1, count + (start.clone().add(count, period).isBefore(end) ? 1 : 0));
+        }
+
         let selectedItems = new Map();
 
         window.posReservedQtyForProductPrice = function(productId, price) {
@@ -17004,7 +17012,7 @@
                             if (Number(item.is_rent_available) !== 1) {
                                 selectedItems.delete(key);
                             } else {
-                                if (item.rent_price) {
+                                if (item.rent_price != null) {
                                     item.price = item.rent_price;
                                 }
                             }
@@ -17042,9 +17050,6 @@
 
                     // Force re-render of selected items with updated prices
                     renderSelectedItems();
-                    if (typeof window.initRentalDatePickers === "function") {
-                        window.initRentalDatePickers();
-                    }
                     if (typeof window.calculateTotals === "function") {
                         window.calculateTotals();
                     } else if (typeof calculateTotals === "function") {
@@ -17317,7 +17322,7 @@
                     let isRentalItem = $(".rentalToggle").is(":checked") && Number(item
                         .is_rent_available) === 1;
                     let rentMultiplier = isRentalItem ? (item.rent_value || 1) : 1;
-                    let enteredAmount = price * rentMultiplier * item.quantity;
+                    let enteredAmount = price * (isRentalItem ? rentMultiplier : item.quantity);
 
                     let baseAmount = enteredAmount;
                     let productGst = 0;
@@ -17936,7 +17941,8 @@
                     const qty = parseQuantityValue(item.quantity);
                     totalQty += qty;
                     const price = parseItemPriceValue(item.price);
-                    const lineGross = price * qty;
+                    const rental = $('.rentalToggle').is(':checked') && Number(item.is_rent_available) === 1;
+                    const lineGross = price * (rental ? item.rent_value || 1 : qty);
                     const discPct = parseFloat(item.discount_percentage) || 0;
                     const storedDisc = parseFloat(item.discount_amount);
                     const discountAmount = Number.isFinite(storedDisc) && storedDisc > 0
@@ -18267,7 +18273,7 @@
                 let salePrice = product.price_formatted ?? product.price ?? 'N/A';
                 let salePriceValue = product.price;
 
-                if (isRentalActive && product.rent_price) {
+                if (isRentalActive && product.rent_price != null) {
                     salePrice = product.rent_price_formatted ?? product.rent_price;
                     salePriceValue = product.rent_price;
                 } else if (isWholesaleActive) {
@@ -18479,27 +18485,16 @@
                             .is_rent_available) === 1;
                         let rentMultiplier = isRentalItem ? (item.rent_value || 1) : 1;
                         
-                        // Auto-populate rental dates if empty
-                        if (isRentalItem && !item.rent_start_at) {
-                            const start = moment();
-                            item.rent_start_at = start.format("YYYY-MM-DD HH:mm:ss");
-                            let end = start.clone();
-                            const newDuration = item.rent_value || 1;
-                            
-                            if (item.rent_period === 'hour') {
-                                end.add(newDuration, 'hours');
-                            } else if (item.rent_period === 'day') {
-                                end.add(newDuration, 'days');
-                            } else if (item.rent_period === 'week') {
-                                end.add(newDuration, 'weeks');
-                            } else if (item.rent_period === 'month') {
-                                end.add(newDuration, 'months');
-                            } else if (item.rent_period === 'year') {
-                                end.add(newDuration, 'years');
+                        if (isRentalItem) {
+                            item.rent_period = ['hour', 'day', 'week', 'month', 'year'].includes(item.rent_period)
+                                ? item.rent_period : 'day';
+                            if (!item.rent_start_at || !item.rent_end_at) {
+                                const start = moment().startOf('minute');
+                                item.rent_start_at = start.format('YYYY-MM-DD HH:mm:ss');
+                                item.rent_end_at = start.clone().add(rentMultiplier, item.rent_period).format('YYYY-MM-DD HH:mm:ss');
                             }
-                            item.rent_end_at = end.format("YYYY-MM-DD HH:mm:ss");
                         }
-                        const productTotal = price * rentMultiplier * item.quantity;
+                        const productTotal = price * (isRentalItem ? rentMultiplier : item.quantity);
 
                         let gstIncludedTotal = productTotal;
                         let discountAmount = 0;
@@ -18558,33 +18553,29 @@
 
 
 
-                        let rentalDateHtml = "";
+                        let rentHtml = '';
                         if (isRentalItem) {
-                            let dateRangeValue = "";
-                            if (item.rent_start_at && item.rent_end_at) {
-                                dateRangeValue = moment(item.rent_start_at).format("DD/MM hh:mm A") +
-                                    " - " + moment(item.rent_end_at).format("DD/MM hh:mm A");
-                            }
-                            rentalDateHtml = `
-                                <div class="rental-datetime mt-2">
-                                    <input type="text" class="form-control form-control-sm rent-daterange" data-id="${item.id}" value="${dateRangeValue || ''}" placeholder="Select date & time range">
-                                    <small class="text-muted">${item.rent_period}s : <span class="rent-duration" data-id="${item.id}">${item.rent_value || 1}</span></small>
-                                    <div class="rent-error text-danger mt-1" data-id="${item.id}" style="display:none; font-size:11px;"></div>
-                                </div>`;
-                        }
-
-                        let rentHtml = "";
-                        if (isRentalItem) {
-                            const rentalAmount = price * (item.rent_value || 1);
-                            let displayRentalAmount = formatCurrency(rentalAmount.toFixed(2),
-                                '{{ $currency_symbol }}', '{{ $currency_position }}');
+                            const units = item.rent_value;
+                            const rate = formatCurrency(price.toFixed(2), '{{ $currency_symbol }}', '{{ $currency_position }}');
+                            const total = formatCurrency(productTotal.toFixed(2), '{{ $currency_symbol }}', '{{ $currency_position }}');
                             rentHtml = `
-                                <div class="rent-box d-flex align-items-center gap-1 mt-2">
-                                    <input type="number" class="rent-input" data-id="${item.id}" value="${item.rent_value || 1}" min="1" style="width: 50px;">
-                                    <span class="rent-period">${item.rent_period}</span>
-                                    <div class="rental-calculation ms-2" style="font-size: 13px; color: #22b428; font-weight: 600;">${displayRentalAmount}</div>
-                                </div>
-                            `;
+                                <div class="pos-rental d-flex flex-wrap align-items-end gap-2 p-2 mb-2 bg-light rounded" data-id="${item.id}">
+                                    <label class="mb-0">Start
+                                        <input type="datetime-local" class="form-control form-control-sm rent-start"
+                                            value="${moment(item.rent_start_at).format('YYYY-MM-DDTHH:mm')}">
+                                    </label>
+                                    <label class="mb-0">End
+                                        <input type="datetime-local" class="form-control form-control-sm rent-end"
+                                            value="${moment(item.rent_end_at).format('YYYY-MM-DDTHH:mm')}">
+                                    </label>
+                                    <label class="mb-0 text-capitalize">${item.rent_period}s
+                                        <input type="number" class="form-control form-control-sm rent-input" min="1" step="1" style="width:76px" value="${units}">
+                                    </label>
+                                    <small>${rate} / ${item.rent_period} &times; ${units}
+                                        <strong class="text-success">= ${total}</strong>
+                                    </small>
+                                    <small class="rent-error text-danger" role="status"></small>
+                                </div>`;
                         }
 
                         // Build HTML for the product
@@ -18609,8 +18600,6 @@
                                                         `<div class="gst-info">${gstDisplay}</div>`
                                                         : ''
                                                     }
-                                                    ${rentalDateHtml}
-                                                    ${rentHtml}
                                                      </div>
                                                 </div>
                                             </li>
@@ -18634,6 +18623,7 @@
                                                             <input
                                                                 type="text"
                                                                 class="product-price-input product-price-field form-control form-control-sm"
+                                                                ${isRentalItem ? 'aria-label="Rent per ' + item.rent_period + '" title="Rent per ' + item.rent_period + '"' : ''}
                                                                 data-id="${item.id}"
                                                                 data-purchase-price="${item.purchase_price || 0}"
                                                                 value="${price.toFixed(2)}"
@@ -18713,6 +18703,7 @@
                                             </a>
                                         </li>
                                     </ul>
+                                    ${rentHtml}
                                 `;
                     });
                     productHtml += window.getPosBillSearchRowHtml();
@@ -18723,9 +18714,6 @@
                         $box.hide().empty().remove();
                     });
                     $productTable.html(productHtml);
-                    if (typeof window.initRentalDatePickers === 'function') {
-                        window.initRentalDatePickers();
-                    }
                     if (typeof window.fitPosProductGrid === 'function') {
                         window.fitPosProductGrid();
                     }
@@ -18910,7 +18898,7 @@
                     ? parseFloat(data.wholesalePrice)
                     : window.resolveWholesalePriceFromRates(sellingPrices, regularPrice);
 
-                if ($(".rentalToggle").is(":checked") && Number(data.isRentAvailable) === 1 && data.rentPrice) {
+                if ($(".rentalToggle").is(":checked") && Number(data.isRentAvailable) === 1 && data.rentPrice != null) {
                     initialPrice = data.rentPrice;
                 } else if (!data._priceResolved && isWholesaleModeEnabled() && wholesalePrice != null && !isNaN(wholesalePrice)) {
                     initialPrice = wholesalePrice;
@@ -18934,7 +18922,7 @@
                     let item = selectedItems.get(productIdStr);
                     const nextQuantity = parseQuantityValue(item.quantity) + initialQty;
                         item.quantity = nextQuantity;
-                    item.price = priceNum;
+                    if (!$('.rentalToggle').is(':checked')) item.price = priceNum;
                     item.rate_barcode = data.rateBarcode || item.rate_barcode;
                     item.rate_name = data.rateName || item.rate_name;
                     item.mrp = data.rateMrp ?? item.mrp;
@@ -19078,7 +19066,7 @@
                     $checkIcon: $checkIcon,
                     isRentAvailable: Number($product.data("rent") || 0),
                     rentPeriod: $product.data("rent-period") || null,
-                    rentPrice: $product.data("rent-price") || null,
+                    rentPrice: $product.data("rent-price") ?? null,
                     sellingPrices: sellingPrices
                 };
 
@@ -19380,7 +19368,8 @@
             function getItemBaseAmount(item) {
 
                 let price = parseItemPriceValue(item.price);
-                let productTotal = price * item.quantity;
+                const rental = $('.rentalToggle').is(':checked') && Number(item.is_rent_available) === 1;
+                let productTotal = price * (rental ? item.rent_value || 1 : item.quantity);
 
                 const globalGstOption = $("input[name='gst_option']:checked").val();
 
@@ -19871,7 +19860,7 @@
                     let isRentalItem = $(".rentalToggle").is(":checked") && Number(item
                         .is_rent_available) === 1;
                     let rentMultiplier = isRentalItem ? (item.rent_value || 1) : 1;
-                    const itemTotal = price * rentMultiplier * item.quantity;
+                    const itemTotal = price * (isRentalItem ? rentMultiplier : item.quantity);
 
                     // Calculate product GST if applicable
                     let productGstDetails = [];
@@ -19928,7 +19917,7 @@
                         rent_value: item.rent_value || null,
                         rent_period: item.rent_period || null,
                         is_rental: isRentalItem ? 1 : 0,
-                        rent_price: isRentalItem ? item.rent_price : null,
+                        rent_price: isRentalItem ? price : null,
                         rent_start_at: item.rent_start_at || null,
                         rent_end_at: item.rent_end_at || null
                     });
@@ -22892,7 +22881,7 @@
                 const purchasePrice = parseFloat($btn.data("purchase-price")) || 0;
                 const isRentAvailable = Number($btn.data("rent") || 0);
                 const rentPeriod = $btn.data("rent-period") || null;
-                const rentPrice = $btn.data("rent-price") || null;
+                const rentPrice = $btn.data("rent-price") ?? null;
                 let sellingPrices = [];
                 try {
                     sellingPrices = JSON.parse(decodeURIComponent($btn.attr('data-selling-prices') || '%5B%5D'));
@@ -24091,255 +24080,37 @@
                 });
             };
 
-            window.initRentalDatePickers = function() {
-                $(".rent-daterange").each(function() {
-                    const $input = $(this);
-                    const itemId = String($input.attr("data-id"));
-                    const item = selectedItems.get(itemId);
+            $(document).on('change', '.pos-rental input', function() {
+                const row = this.closest('.pos-rental');
+                const item = selectedItems.get(row.dataset.id);
+                if (!item) return;
 
-                    if (!item) return;
+                const start = moment(row.querySelector('.rent-start').value, 'YYYY-MM-DDTHH:mm', true);
+                const count = Math.max(1, Math.floor(Number(row.querySelector('.rent-input').value) || 1));
+                const end = this.matches('.rent-end')
+                    ? moment(this.value, 'YYYY-MM-DDTHH:mm', true)
+                    : start.clone().add(count, item.rent_period);
 
-                    const period = item.rent_period || 'day';
+                if (!start.isValid() || !end.isValid() || !end.isAfter(start) || end.year() > 9999) {
+                    this.value = this.defaultValue;
+                    this.setCustomValidity('Choose a valid rental range ending after the start.');
+                    this.reportValidity();
+                    this.setCustomValidity('');
+                    return;
+                }
 
-                    if ($input.data("daterangepicker")) {
-                        $input.data("daterangepicker").remove();
-                    }
+                item.rent_start_at = start.format('YYYY-MM-DD HH:mm:ss');
+                item.rent_end_at = end.format('YYYY-MM-DD HH:mm:ss');
+                item.rent_value = rentalPeriods(start, end, item.rent_period);
+                updateTotalItems();
 
-                    // Set default start and end dates
-                    let defaultStart = moment();
-                    let defaultEnd = moment();
-
-                    // Set end date based on period
-                    if (period === 'hour') {
-                        defaultEnd = moment().add(1, 'hour');
-                    } else if (period === 'day') {
-                        defaultEnd = moment().add(1, 'day');
-                    } else if (period === 'month') {
-                        defaultEnd = moment().add(1, 'month');
-                    }
-
-                    // If item already has dates, use them
-                    if (item.rent_start_at && item.rent_end_at) {
-                        defaultStart = moment(item.rent_start_at);
-                        defaultEnd = moment(item.rent_end_at);
-                    }
-
-                    function isDateDisabled(date, period) {
-                        const now = moment();
-                        if (period === 'hour') {
-                            if (date.isBefore(now, 'day')) {
-                                return true;
-                            } else if (date.isSame(now, 'day')) {
-                                return date.isBefore(now, 'hour');
-                            }
-                            return false;
-                        } else if (period === 'day' || period === 'month') {
-                            return date.isBefore(now, 'day');
-                        }
-                        return date.isBefore(now, 'day');
-                    }
-
-                    $input.daterangepicker({
-                        timePicker: true,
-                        timePicker24Hour: false,
-                        timePickerIncrement: period === 'hour' ? 30 : 60,
-                        autoUpdateInput: false,
-                        startDate: defaultStart,
-                        endDate: defaultEnd,
-                        opens: 'left',
-                        drops: 'auto',
-                        isInvalidDate: function(date) {
-                            return isDateDisabled(date, period);
-                        },
-                        locale: {
-                            format: "DD/MM hh:mm A",
-                            cancelLabel: "Clear",
-                            applyLabel: "Select"
-                        }
-                    });
-
-                    $input.on("apply.daterangepicker", function(ev, picker) {
-                        const itemId = String($(this).attr("data-id"));
-                        const item = selectedItems.get(itemId);
-                        if (!item) return;
-
-                        const period = item.rent_period || 'day';
-                        let start = picker.startDate;
-                        let end = picker.endDate;
-                        const errorEl = $(`.rent-error[data-id="${itemId}"]`);
-
-                        if (end.isSameOrBefore(start)) {
-                            end = start.clone().add(1, 'minute');
-                            picker.setEndDate(end);
-                        }
-
-                        let isValid = true;
-                        let errorMessage = '';
-                        const durationHours = end.diff(start, 'hours', true);
-                        const durationDays = end.diff(start, 'days', true);
-
-                        if (period === 'hour') {
-                            if (durationHours < 1) {
-                                end = start.clone().add(1, 'hour');
-                                picker.setEndDate(end);
-                            } else if (durationHours > 24) {
-                                errorMessage = 'Maximum rental period is 24 hours for hourly rate';
-                                isValid = false;
-                            }
-                        } else if (period === 'day') {
-                            const durationMinutesTotal = end.diff(start, 'minutes', true);
-                            const durationHours = durationMinutesTotal / 60;
-                            const startTime = start.format('HH:mm');
-                            const endTime = end.format('HH:mm');
-
-                            if (durationHours < 24) {
-                                errorMessage =
-                                    'Daily rental requires minimum 24 hours (1 full day)';
-                                isValid = false;
-                            } else if (startTime !== endTime) {
-                                const fullDays = Math.floor(durationHours / 24);
-                                const remainderMinutes = durationMinutesTotal % (24 * 60);
-
-                                if (remainderMinutes !== 0) {
-                                    errorMessage =
-                                        `For daily rental, times should match. Adjusting to ${startTime} to ${startTime}`;
-                                    end = start.clone().add(fullDays, 'days');
-                                    if (durationHours % 24 > 0) {
-                                        end = end.add(1, 'day');
-                                    }
-                                    end.hour(start.hour()).minute(start.minute()).second(start
-                                        .second());
-                                    picker.setEndDate(end);
-                                }
-                            }
-                        } else if (period === 'month') {
-                            if (durationDays < 30) {
-                                errorMessage = 'Monthly rental requires minimum 30 days';
-                                isValid = false;
-                            } else if (start.date() !== end.date()) {
-                                errorMessage = 'Adjusting to same day of month for monthly rental';
-                                end = start.clone().add(Math.ceil(durationDays / 30), 'months');
-                                picker.setEndDate(end);
-                            }
-                        }
-
-                        if (!isValid) {
-                            errorEl.html(
-                                `<i class="fas fa-exclamation-triangle me-1"></i> ${errorMessage}`
-                            ).addClass('show').show();
-                        } else {
-                            if (errorMessage) {
-                                errorEl.html(
-                                        `<i class="fas fa-info-circle me-1"></i> ${errorMessage}`)
-                                    .addClass('show').css('color', '#17a2b8').show();
-                            } else {
-                                errorEl.removeClass('show').text("").hide();
-                            }
-
-                            item.rent_start_at = start.format("YYYY-MM-DD HH:mm:ss");
-                            item.rent_end_at = end.format("YYYY-MM-DD HH:mm:ss");
-
-                            let duration;
-                            switch (period) {
-                                case "hour":
-                                    duration = Math.ceil(end.diff(start, "hours", true));
-                                    break;
-                                case "day":
-                                    duration = Math.ceil(end.diff(start, "days", true));
-                                    break;
-                                case "month":
-                                    duration = Math.max(1, Math.ceil(end.diff(start, "months",
-                                        true)));
-                                    break;
-                            }
-
-                            item.rent_value = duration;
-                            selectedItems.set(itemId, item);
-
-                            if (!errorMessage) {
-                                $(this).val(start.format("DD/MM hh:mm A") + " - " + end.format(
-                                    "DD/MM hh:mm A"));
-                            }
-
-                            checkRentalAvailabilityOnServer(item.productId || item.id, item
-                                    .rent_start_at, item.rent_end_at, item.quantity)
-                                .then(isAvailable => {
-                                    if (!isAvailable) {
-                                        const $errorDiv = $(`.rent-error[data-id="${itemId}"]`);
-                                        $errorDiv.html(
-                                            '<i class="fas fa-times-circle me-1"></i> Not enough stock for selected dates. Please reduce quantity.'
-                                        ).show();
-                                    } else {
-                                        $(`.rent-error[data-id="${itemId}"]`).hide();
-                                    }
-                                });
-
-                            updateTotalItems();
-                        }
-                    });
-
-                    $input.on("cancel.daterangepicker", function() {
-                        const itemId = String($(this).attr("data-id"));
-                        const item = selectedItems.get(itemId);
-                        if (!item) return;
-
-                        item.rent_start_at = null;
-                        item.rent_end_at = null;
-                        item.rent_value = 1;
-
-                        selectedItems.set(itemId, item);
-                        $(this).val("");
-
-                        $(`.rent-error[data-id="${itemId}"]`).removeClass('show').text("").hide();
-                        updateTotalItems();
-                    });
+                const {rent_start_at: from, rent_end_at: to, quantity} = item;
+                checkRentalAvailabilityOnServer(item.productId, from, to, quantity).then(available => {
+                    if (item.rent_start_at !== from || item.rent_end_at !== to || item.quantity !== quantity) return;
+                    $('.pos-rental').filter((_, el) => el.dataset.id === row.dataset.id)
+                        .find('.rent-error').text(available ? '' : 'Unable to confirm stock for these dates.');
                 });
-            };
-
-            $(document).on('change', '.rent-input', function() {
-                const itemId = String($(this).attr('data-id'));
-                const newDuration = parseInt($(this).val()) || 1;
-
-                const item = selectedItems.get(itemId);
-                if (item) {
-                    item.rent_value = newDuration;
-                    selectedItems.set(itemId, item);
-
-                    // If dates exist, we should adjust end date based on new duration
-                    if (!item.rent_start_at) {
-                        item.rent_start_at = moment().format("YYYY-MM-DD HH:mm:ss");
-                    }
-                    if (item.rent_start_at) {
-                        const start = moment(item.rent_start_at);
-                        let end = start.clone();
-
-                        if (item.rent_period === 'hour') {
-                            end.add(newDuration, 'hours');
-                        } else if (item.rent_period === 'day') {
-                            end.add(newDuration, 'days');
-                        } else if (item.rent_period === 'week') {
-                            end.add(newDuration, 'weeks');
-                        } else if (item.rent_period === 'month') {
-                            end.add(newDuration, 'months');
-                        } else if (item.rent_period === 'year') {
-                            end.add(newDuration, 'years');
-                        }
-
-                        item.rent_end_at = end.format("YYYY-MM-DD HH:mm:ss");
-                        selectedItems.set(itemId, item);
-                    }
-                    updateTotalItems();
-                }
             });
-
-            // Re-init pickers when cart renders
-            const originalRenderSelectedItems = window.renderSelectedItems;
-            window.renderSelectedItems = function() {
-                originalRenderSelectedItems();
-                if (typeof window.initRentalDatePickers === 'function') {
-                    window.initRentalDatePickers();
-                }
-            };
 
         })();
     </script>

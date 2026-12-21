@@ -923,6 +923,17 @@
 
                         // ── Paid / Pending ───────────────────────────────────
                         const sale = response.sales || {};
+                        // Preserve previously issued rentals, including older quantity-based charges.
+                        const lineBase = item => {
+                            const rate = Number(item.price || 0);
+                            if (sale.rental_status !== 'rental' && sale.quotation_status !== 'rental') {
+                                return rate * Number(item.quantity || 0);
+                            }
+                            if (item.total_amount != null) {
+                                return Number(item.total_amount) + Number(item.discount_amount || 0) - Number(item.product_gst_total || 0);
+                            }
+                            return rate * Math.max(1, Number(item.rent_value) || 1);
+                        };
                         const paidAmount = parseFloat(sale.paid_amount ?? 0);
                         $("#paidAmountText").text(formatCurrency(paidAmount, currSym, currPos));
                         $("#pendingAmountText").text(formatCurrency(sale.pending_amount ?? 0, currSym, currPos));
@@ -959,19 +970,11 @@
                         const items      = response.order_items || [];
                         const shippingCharge = parseFloat(response.order?.shipping || sale.shipping || 0);
                         const productSubtotal = items.reduce((sum, item) => {
-                            let rentMultiplier = 1;
-                            if ((sale.rental_status === 'rental' || sale.quotation_status === 'rental') && {{ optional(\App\Models\Setting::first())->rental ? 'true' : 'false' }}) {
-                                rentMultiplier = parseInt(item.rent_value) || 1;
-                            }
-                            return sum + (parseFloat(item.price || 0) * parseFloat(item.quantity || 0) * rentMultiplier);
+                            return sum + (lineBase(item));
                         }, 0);
                         // Recalculate GST portion using EXCLUSIVE logic (price is base price)
                         const productGstTotal = items.reduce((sum, item) => {
-                            let rentMultiplier = 1;
-                            if ((sale.rental_status === 'rental' || sale.quotation_status === 'rental') && {{ optional(\App\Models\Setting::first())->rental ? 'true' : 'false' }}) {
-                                rentMultiplier = parseInt(item.rent_value) || 1;
-                            }
-                            const baseTotal = parseFloat(item.price || 0) * parseFloat(item.quantity || 0) * rentMultiplier;
+                            const baseTotal = lineBase(item);
                             if (Array.isArray(item.product_tax) && item.product_tax.length > 0) {
                                 const totalRate = item.product_tax.reduce((s, tax) => s + parseFloat(tax.tax_rate || 0), 0);
                                 return sum + Math.round(baseTotal * (totalRate / 100) * 100) / 100;
@@ -1287,7 +1290,7 @@
                                 rentMultiplier = parseInt(item.rent_value) || 1;
                                 if (rentMultiplier <= 0) rentMultiplier = 1;
                             }
-                            const baseLineTotal         = parseFloat(item.price || 0) * parseFloat(item.quantity || 0) * rentMultiplier;
+                            const baseLineTotal         = lineBase(item);
                             let recalcItemGst           = 0;
                             let taxesHtml               = '';
                             if (Array.isArray(item.product_tax) && item.product_tax.length > 0) {
@@ -1371,8 +1374,8 @@
                                 ? `${item.variant.size ? 'Size: ' + item.variant.size : ''}${item.variant.color ? (item.variant.size ? ' | ' : '') + 'Color: ' + item.variant.color : ''}`
                                 : '';
                             const extraMeta = [variantText, item.imei_no ? `IMEI: ${item.imei_no}` : ''].filter(Boolean).join(' · ');
-                            const formulaQty = isRentalOrder && rentMultiplier > 1
-                                ? `${qtyLabel} ${unitShort} × ${formatCurrency(displayUnitPrice, company_info.currency_symbol, company_info.currency_position)} × ${rentMultiplier}`
+                            const formulaQty = isRentalOrder
+                                ? `${formatCurrency(displayUnitPrice, company_info.currency_symbol, company_info.currency_position)} &times; ${rentMultiplier}`
                                 : `${qtyLabel} ${unitShort} × ${formatCurrency(displayUnitPrice, company_info.currency_symbol, company_info.currency_position)}`;
                             const discountLine = hasDiscount
                                 ? `<div class="sd-bill-disc">Discount (%): ${discountPercentageVal.toFixed(0)} ${discountAmount > 0 ? ' · ' + formatCurrency(discountAmount, company_info.currency_symbol, company_info.currency_position) : ''}</div>`

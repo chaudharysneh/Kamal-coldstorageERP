@@ -20115,17 +20115,26 @@
                                     'Quotation Saved!' :
                                     (quotationStatus === 'rental' ? 'Rental Created!' :
                                         'Order Placed!')));
+                            const savedId = orderId;
+                            const storageBill = quotationStatus === 'rental';
                             Swal.fire({
                                 title: successTitle,
                                 text: response.message,
                                 icon: "success",
-                                timer: 1800,
-                                showConfirmButton: false,
-                                confirmButtonColor: "#ff9f43"
-                            }).then(function() {
-                                if (typeof window.openPosInvoicePrintModal === 'function') {
-                                    // Auto-print when invoice loads (silent if POS opened via Direct Print launcher)
-                                    window.openPosInvoicePrintModal(orderId, { autoPrint: true });
+                                timer: storageBill ? undefined : 1800,
+                                showConfirmButton: storageBill,
+                                confirmButtonText: 'Print QR labels',
+                                showDenyButton: storageBill,
+                                denyButtonText: 'Print invoice',
+                                showCancelButton: storageBill,
+                                cancelButtonText: 'Done',
+                                confirmButtonColor: "#e68022",
+                                preConfirm: () => {
+                                    if (storageBill) window.open('/storage-orders/' + savedId + '#print', '_blank', 'noopener');
+                                }
+                            }).then(function(result) {
+                                if ((!storageBill || result.isDenied) && typeof window.openPosInvoicePrintModal === 'function') {
+                                    window.openPosInvoicePrintModal(savedId, { autoPrint: true });
                                 }
                             });
                             if (typeof window.posBillTabsCloseCurrentAfterSave === 'function') {
@@ -24055,31 +24064,9 @@
     </script>
     {{-- ===== END QUICK ADD CUSTOMER MODAL JS ===== --}}
 
-    {{-- ===== RENTAL DATES & AVAILABILITY JS ===== --}}
+    {{-- ===== RENTAL DATES JS ===== --}}
     <script>
         (function() {
-            window.checkRentalAvailabilityOnServer = function(productId, rentStart, rentEnd, quantity) {
-                return $.ajax({
-                    url: '/api/check-rental-availability',
-                    type: 'POST',
-                    data: {
-                        product_id: productId,
-                        rent_start_at: rentStart,
-                        rent_end_at: rentEnd,
-                        quantity: quantity
-                    },
-                    headers: {
-                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
-                        'Authorization': typeof authToken !== 'undefined' ? 'Bearer ' + authToken : ''
-                    }
-                }).then(response => {
-                    return response.available;
-                }).catch(error => {
-                    console.error("Availability check failed:", error);
-                    return false;
-                });
-            };
-
             $(document).on('change', '.pos-rental input', function() {
                 const row = this.closest('.pos-rental');
                 const item = selectedItems.get(row.dataset.id);
@@ -24104,12 +24091,6 @@
                 item.rent_value = rentalPeriods(start, end, item.rent_period);
                 updateTotalItems();
 
-                const {rent_start_at: from, rent_end_at: to, quantity} = item;
-                checkRentalAvailabilityOnServer(item.productId, from, to, quantity).then(available => {
-                    if (item.rent_start_at !== from || item.rent_end_at !== to || item.quantity !== quantity) return;
-                    $('.pos-rental').filter((_, el) => el.dataset.id === row.dataset.id)
-                        .find('.rent-error').text(available ? '' : 'Unable to confirm stock for these dates.');
-                });
             });
 
         })();

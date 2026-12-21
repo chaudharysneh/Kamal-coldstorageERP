@@ -4179,7 +4179,7 @@ $(document).on('input', '.quantity-input', function() {
                         $row.find('td:nth-child(2) a').last().text().trim() || 'this product';
 
     // Only validate if stock is a real finite number (not 999999 placeholder)
-    if (isFinite(stock) && stock < 999999 && enteredQty > stock) {
+    if (!@json((bool) $sales->storage_reference) && isFinite(stock) && stock < 999999 && enteredQty > stock) {
         Swal.fire({
             title: 'Stock Quantity Exceeded',
             text: `Only ${stock.toFixed(2)} quantity are available for '${productName}'.`,
@@ -5857,6 +5857,10 @@ $('#cash_amount, #online_amount').on('input', function() {
                                     $durationSpan.text(duration);
                                     $rentInput.val(duration);
                                     
+                                    if (@json((bool) $sales->storage_reference)) {
+                                        calculateAllTotals();
+                                        return;
+                                    }
                                     // Verify availability
                                     const token = localStorage.getItem("authToken");
                                     const startTimeStr = picker.startDate.format('YYYY-MM-DD HH:mm:00');

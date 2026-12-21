@@ -2145,7 +2145,7 @@ class SalesController extends Controller
         $indiaNow = now('Asia/Kolkata');
         
         $rentalStatus = $request->rental_status === 'rental' ? 'rental' : 'sales';
-        $isRental     = $rentalStatus === 'rental';
+        $isRental     = $rentalStatus === 'rental' && !$isQuotation && !$isAdvanceReceipt && !$isTransfer;
 
         // ✅ Validation (payment required ONLY for sales)
         $request->validate([
@@ -2188,7 +2188,7 @@ class SalesController extends Controller
             'loyalty_points_redeemed' => 'nullable|numeric|min:0',
             'loyalty_redeem_amount' => 'nullable|numeric|min:0',
             'items.*.product_id' => 'required|integer|exists:products,id',
-            'items.*.quantity' => 'required|numeric|gt:0',
+            'items.*.quantity' => $isRental ? 'required|integer|min:1|max:2147483647' : 'required|numeric|gt:0',
             'items.*.free_quantity' => 'nullable|numeric|min:0',
             'items.*.price' => 'required|numeric|min:0',
             'items.*.rate_barcode' => 'nullable|string|max:255',
@@ -2295,38 +2295,6 @@ class SalesController extends Controller
             $customerDepositApplied = max(0, (float) ($request->customer_deposit_applied ?? 0));
 
         /*
-        |--------------------------------------------------------------------------
-        | STOCK CHECK (ONLY SALES / RENTALS)
-        |--------------------------------------------------------------------------
-        */
-            if (!$isQuotation) {
-                foreach ($request->items as $item) {
-                    $product = $products->get($item['product_id']);
-
-                    if ($this->isWarrantyCategoryProduct($product)) {
-                        continue;
-                    }
-
-                    if ($isRental) {
-                        $isAvailable = (new OrderItem())->checkRentalAvailability(
-                            $product->id,
-                            $item['rent_start_at'] ?? now(),
-                            $item['rent_end_at'] ?? now()->addDay(),
-                            $item['quantity']
-                        );
-                        if (!$isAvailable) {
-                            DB::rollBack();
-                            return response()->json([
-                                'status' => false,
-                                'message' => "Insufficient rental availability for product: " .
-                                    ($product->name ?? "ID: {$item['product_id']}"),
-                            ], 400);
-                        }
-                    }
-                }
-            }
-
-            /*
         |--------------------------------------------------------------------------
         | CUSTOMER (skipped for branch transfer — destination branch is the "customer")
         |--------------------------------------------------------------------------
@@ -2641,6 +2609,7 @@ class SalesController extends Controller
             \App\Models\LoyaltySetting::ensureOrderColumns();
 
             $orderDataPayload = [
+                'storage_reference' => $isRental ? (string) \Illuminate\Support\Str::uuid() : null,
                 'order_number' => $orderNumber,
                 'user_id' => $customer_id,
                 'payment_method' => $paymentMethod,
@@ -2690,7 +2659,14 @@ class SalesController extends Controller
             ];
 
             if ($request->has('convert_order_id') && $request->convert_order_id) {
-                $order = Order::find($request->convert_order_id);
+                $order = Order::lockForUpdate()->find($request->convert_order_id);
+                if ($order?->storage_reference) {
+                    if (!$isRental || $order->return_status !== 'pending' || (int) $order->user_id !== (int) $customer_id) {
+                        DB::rollBack();
+                        return response()->json(['status' => false, 'message' => 'Cannot change storage customer, type or an order with outward history.'], 422);
+                    }
+                    $orderDataPayload['storage_reference'] = $order->storage_reference;
+                }
                 if ($order) {
                     if ($isPosEdit) {
                         unset($orderDataPayload['order_number']);
@@ -2743,6 +2719,7 @@ class SalesController extends Controller
                     // Revert old items stock before deleting (paid qty + free qty)
                     $oldItems = OrderItem::where('order_id', $order->id)->get();
                     foreach ($oldItems as $oldItem) {
+                        if ($order->storage_reference) continue;
                         $oldStockQty = (float) $oldItem->quantity + (float) ($oldItem->free_quantity ?? 0);
                         if ($oldItem->product_variant_id) {
                             $vObj = \App\Models\ProductVariant::find($oldItem->product_variant_id);
@@ -2835,9 +2812,9 @@ class SalesController extends Controller
                 $isMainPrice = abs($price - (float) $product->price) < 0.0001;
                 $newQuantity = $isMainPrice ? ($currentProductStock - $stockOutQty) : $currentProductStock;
 
-                // ✅ Reduce stock for SALES and RENTALS (not quotation, not advance_receipt)
+                // Customer deposits are tracked on the storage order, outside shop inventory.
                 // Allow overselling / negative stock so sales can proceed when available is 0.
-                if (!$skipStockDeduction && !$this->isWarrantyCategoryProduct($product)) {
+                if (!$isRental && !$skipStockDeduction && !$this->isWarrantyCategoryProduct($product)) {
                     if (!isset($productUpdates[$product->id])) {
                         $productUpdates[$product->id] = [
                             'quantity' => (float) $product->quantity,
@@ -2897,9 +2874,8 @@ class SalesController extends Controller
                 }
                 $orderItemsData[] = $orderItemRow;
 
-                // ✅ Inventory for SALES, RENTALS, TRANSFERS (not quotation, not advance_receipt)
-                // Rental inventory entries use type 'Rental' so they can be distinguished in reports.
-                if (!$skipStockDeduction && !$this->isWarrantyCategoryProduct($product)) {
+                // Create inventory movements only for shop stock.
+                if (!$isRental && !$skipStockDeduction && !$this->isWarrantyCategoryProduct($product)) {
                     $inventoryType = $isTransfer ? 'Stock Transfer Out' : ($isRentalItem ? 'Rental' : 'Sale');
                     $variantId = $item['variant_id'] ?? null;
                     if ($variantId) {
@@ -3734,7 +3710,7 @@ class SalesController extends Controller
             ->with([
                 'user:id,name,phone',
                 'transferToBranch:id,name,role',
-                'orderItems:id,order_id',
+                'orderItems:id,order_id,quantity,rental_quantity',
                 'creator:id,name,role',
                 'staff:id,name',
             ])
@@ -4164,9 +4140,16 @@ class SalesController extends Controller
 
     public function delete($id)
     {
-        // Find the order
-        $order = Order::find($id);
+        return DB::transaction(fn () => $this->deleteLockedOrder($id));
+    }
 
+    private function deleteLockedOrder($id)
+    {
+        $order = Order::lockForUpdate()->find($id);
+
+        if ($order?->storage_reference && $order->return_status !== 'pending') {
+            return response()->json(['status' => false, 'error' => 'Cannot delete storage history.'], 422);
+        }
         // If order not found, return error
         if (!$order) {
             return response()->json([
@@ -4224,7 +4207,7 @@ class SalesController extends Controller
     //         'product_ids'    => 'required|array',
     //         'product_ids.*'  => 'exists:products,id',
     //         'quantities'     => 'required|array',
-    //         'quantities.*'   => 'numeric|min:0',
+    //         'quantities.*'   => $request->boolean('is_rental') ? 'required|integer|min:1|max:2147483647' : 'numeric|min:0',
     //         'prices'         => 'nullable|array',
     //         'prices.*'       => 'numeric|min:0',
     //         'discount'       => 'numeric|min:0|max:100',
@@ -4600,7 +4583,7 @@ public function update_sale(Request $request)
         'product_ids'    => 'required|array',
         'product_ids.*'  => 'exists:products,id',
         'quantities'     => 'required|array',
-        'quantities.*'   => 'numeric|min:0',
+        'quantities.*'   => $request->boolean('is_rental') ? 'required|integer|min:1|max:2147483647' : 'numeric|min:0',
         'prices'         => 'nullable|array',
         'prices.*'       => 'numeric|min:0',
         'discount'       => 'numeric|min:0|max:100',
@@ -4653,7 +4636,12 @@ public function update_sale(Request $request)
     try {
         DB::beginTransaction();
 
-        $order = Order::findOrFail($request->update_id);
+        $order = Order::lockForUpdate()->findOrFail($request->update_id);
+        if ($order->storage_reference && (!$request->boolean('is_rental') || $order->return_status !== 'pending'
+            || (int) $order->user_id !== (int) $request->customer_id)) {
+            DB::rollBack();
+            return response()->json(['status' => false, 'message' => 'Cannot change storage customer, type or an order with outward history.'], 422);
+        }
         $previousStaffId = $order->staff_id;
         $previousOrderType = $order->order_type;
         $products = Product::with('category')->whereIn('id', $request->product_ids)->get();
@@ -4685,7 +4673,7 @@ public function update_sale(Request $request)
         $returnedQuantities = [];
         $rentalReturnItemsToUpdate = []; // To remap orphaned return items to new order items
 
-        if ($order->quotation_status !== 'quotation') {
+        if (!$order->storage_reference && $order->quotation_status !== 'quotation') {
             foreach ($oldItems as $oldItem) {
                 $product = $products->firstWhere('id', $oldItem->product_id);
                 if ($product && !$this->isWarrantyCategoryProduct($product)) {
@@ -4741,7 +4729,7 @@ public function update_sale(Request $request)
 
                 if ($this->isWarrantyCategoryProduct($product)) {
                     // Warranty category products are sold without inventory tracking.
-                } elseif ($updatedQuotationStatus !== 'quotation') {
+                } elseif (!$order->storage_reference && $updatedQuotationStatus !== 'quotation') {
                     $salePrice = floatval($request->prices[$index] ?? $product->price);
                     $isMainPrice = abs($salePrice - (float) $product->price) < 0.0001;
 
@@ -5209,7 +5197,7 @@ public function update_sale(Request $request)
                     }
                 }
 
-                if (!$this->isWarrantyCategoryProduct($product) && $updatedQuotationStatus !== 'quotation') {
+                if (!$order->storage_reference && !$this->isWarrantyCategoryProduct($product) && $updatedQuotationStatus !== 'quotation') {
                     $inventoryType = $isRentalItem ? 'Update Rental' : 'Update Sale';
                     $variantId = $request->variant_id[$index] ?? null;
                     
@@ -5789,7 +5777,7 @@ public function update_sale(Request $request)
         $query = Order::select('orders.*') // 👈 ensure created_by is included
             ->with([
                 'user:id,name,phone',
-                'orderItems:id,order_id',
+                'orderItems:id,order_id,quantity,rental_quantity',
                 'creator:id,name,role',
                 'staff:id,name',
             ])

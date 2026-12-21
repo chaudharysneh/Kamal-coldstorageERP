@@ -2046,6 +2046,9 @@
                     <button type="button" class="sl-status-tab" data-status="transfer">Transfer</button>
                     <button type="button" class="sl-status-tab" data-status="quotation">Quotation</button>
                     <button type="button" class="sl-status-tab" data-status="rental">Rental</button>
+                    @if(app('hasPermission')(2, 'edit'))
+                        <a class="btn btn-sm btn-outline-primary" href="/storage-scan"><i class="fas fa-qrcode"></i> Scan QR / Outward</a>
+                    @endif
                     <button type="button" class="sl-status-tab" data-status="advance_receipt">Advance Receipt</button>
                     <button type="button" class="sl-status-tab" data-status="all">All</button>
                 </div>
@@ -4082,7 +4085,7 @@
                     '</div>' +
                     '<div class="sl-card-meta">' +
                         '<span class="sl-card-badge ' + b.cls + '">' + esc(b.text) + '</span>' +
-                        '<span class="sl-card-no">' + esc(order.order_number || '') + '</span>' +
+                        '<span class="sl-card-no">' + esc(order.order_number || '') + '</span>' + storageLinks(order) +
                     '</div>' +
                     '<div class="sl-card-amounts">' +
                         '<div><small>Total</small><b>' + esc(money(order, total)) + '</b></div>' +
@@ -4560,11 +4563,25 @@
             return queryString ? `/ticket-create?${queryString}` : '/ticket-create';
         }
 
+        function storageLinks(order) {
+            if (!order.storage_reference) return '';
+            const status = {fully_returned:'Completed', partially_returned:'Partially Delivered'}[order.return_status] || 'Active';
+            const left = (order.order_items || []).reduce((sum, line) => sum + Number(line.quantity) - Number(line.rental_quantity || 0), 0);
+            return `<div class="mt-1 small" style="white-space:normal">
+                <a href="/storage-orders/${order.id}" class="text-primary">${status} &middot; ${left} left</a><br>
+                <a href="/storage-orders/${order.id}#print" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">Print QR</a></div>`;
+        }
+
         function buildSalesActionDropdown(order, currentStatus) {
             const status = String(currentStatus || (order && order.quotation_status) || 'sales').toLowerCase();
             let menuItems = '';
 
             @if (app('hasPermission')(2, 'view'))
+            if (order.storage_reference) {
+                menuItems += `<a class="dropdown-item" href="/storage-orders/${order.id}#print" target="_blank" rel="noopener">Print QR</a>
+                    <a class="dropdown-item" href="/storage-orders/${order.id}">Scan QR / Outward</a>
+                    <a class="dropdown-item" href="/storage-orders/${order.id}#history">View History</a>`;
+            }
                 if (parseFloat(order.remaining_amount || 0) > 0 && status === 'sales') {
                     menuItems += `<a href="javascript:void(0);" class="dropdown-item make-payment-btn"
                         data-bs-toggle="modal" data-bs-target="#makePaymentModal"
@@ -7120,7 +7137,7 @@ $('#paymentHistoryList').html(historyHtml);
                                     `<div class="order-mobile-summary">
                                         <span class="order-mobile-customer">${orderPartyName(order, 'N/A')}</span>
 
-                                        <a href="/sales-details/${order.id}" class="order-mobile-link">${order.order_number || ''}</a>
+                                        <a href="/sales-details/${order.id}" class="order-mobile-link">${order.order_number || ''}</a>${storageLinks(order)}
                                         <i class="fas fa-exclamation-circle text-danger ms-1 view-order-products" data-order-id="${order.id}" style="cursor: pointer;" title="View Products"></i>
                                     </div>`,
                                     `<button class="mobile-toggle-btn-table" onclick="toggleTableRowDetails('${order.id}')" data-order-id="${order.id}">
@@ -7739,7 +7756,7 @@ $('#paymentHistoryList').html(historyHtml);
 
                 tableBody.push([
                     `<div class="order-mobile-summary">
-                        <a href="/sales-details/${order.id}" class="order-mobile-link">${order.order_number || ''}</a>
+                        <a href="/sales-details/${order.id}" class="order-mobile-link">${order.order_number || ''}</a>${storageLinks(order)}
                         <span class="order-mobile-customer">${orderPartyName(order, 'N/A')}</span>
                     </div>`,
                     `<button class="mobile-toggle-btn-table" onclick="toggleTableRowDetails('${order.id}')" data-order-id="${order.id}">
@@ -7952,7 +7969,7 @@ $('#paymentHistoryList').html(historyHtml);
                 tableBody.push([
                     `<div class="order-mobile-summary">
                         <span class="order-mobile-customer">${orderPartyName(order, 'N/A')}</span>
-                        <a href="/sales-details/${order.id}" class="order-mobile-link">${order.order_number || ''}</a>
+                        <a href="/sales-details/${order.id}" class="order-mobile-link">${order.order_number || ''}</a>${storageLinks(order)}
 
                     </div>`,
                     `<button class="mobile-toggle-btn-table" onclick="toggleTableRowDetails('${order.id}')" data-order-id="${order.id}">

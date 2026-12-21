@@ -400,6 +400,9 @@ Route::middleware(['auth:web', 'auto.permission'])->group(function () {
     Route::get('/sales-pool-report/staff-members', [SalesPoolReportController::class, 'getStaffMembers'])->name('sales-pool-report.get-staff');
     
     Route::get('/sales-details/{num}', [SalesController::class, 'sales_details'])->name('sales.details');
+    Route::view('/storage-scan', 'sales.storage-outward')->name('storage.scan');
+    Route::get('/storage-orders/{id}', [\App\Http\Controllers\admin\StorageOutwardController::class, 'show'])->whereNumber('id')->name('storage.show');
+    Route::post('/storage-orders/{id}', [\App\Http\Controllers\admin\StorageOutwardController::class, 'store'])->whereNumber('id')->name('storage.outward');
     // Delivery pages
     Route::get('/sales/products-delivery', [SalesController::class, 'productsDelivery'])->name('sales.products_delivery');
     Route::get('/sales/products-delivery/data', [SalesController::class, 'productsDeliveryData'])->name('sales.products_delivery.data');

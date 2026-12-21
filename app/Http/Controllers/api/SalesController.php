@@ -2111,7 +2111,7 @@ class SalesController extends Controller
         $request->validate([
             'product_id'    => 'required|integer|exists:products,id',
             'rent_start_at' => 'required|date',
-            'rent_end_at'   => 'required|date|after:rent_start_at',
+            'rent_end_at'   => 'required|date|after_or_equal:rent_start_at',
             'quantity'      => 'required|integer|min:1',
         ]);
 

@@ -1642,8 +1642,8 @@
                             <option value="utilised">Utilised time only (default)</option>
                             <option value="full">Full periods (round up)</option>
                         </select>
-                        <p class="mt-2">Rent = quantity × rate per unit × billed periods. A week is 7 days, a month is 30 days and a year is 365 days.</p>
-                        <p>For 100 bags at ₹15 per bag per month, 45 days costs ₹2,250 for utilised time or ₹3,000 for full periods.</p>
+                        <p class="mt-2">Rent = quantity × rate per unit × billed periods. Monthly and yearly rentals include both dates. Extra days use a 30-day month or a 365-day year.</p>
+                        <p>For 100 bags at ₹15 per bag per month, 1 month and 15 extra days cost ₹2,250 for utilised time or ₹3,000 for full periods.</p>
                         <button type="button" class="btn btn-primary" id="saveRentalSettings">Save Rental Settings</button>
                     </div>
 

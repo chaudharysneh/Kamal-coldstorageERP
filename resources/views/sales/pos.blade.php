@@ -18496,7 +18496,7 @@
                             if (!item.rent_start_at || !item.rent_end_at) {
                                 const start = moment().startOf('minute');
                                 item.rent_start_at = start.format('YYYY-MM-DD HH:mm:ss');
-                                item.rent_end_at = start.clone().add(rentMultiplier * rentalMinutes[item.rent_period], 'minutes').format('YYYY-MM-DD HH:mm:ss');
+                                item.rent_end_at = rentalEnd(start, Number(rentMultiplier), item.rent_period).format('YYYY-MM-DD HH:mm:ss');
                             }
                         }
                         const productTotal = price * item.quantity * rentMultiplier;
@@ -24083,11 +24083,10 @@
                 const count = Number(row.querySelector('.rent-input').value);
                 const end = this.matches('.rent-end')
                     ? moment(this.value, 'YYYY-MM-DDTHH:mm', true)
-                    : start.clone().add(this.matches('.rent-start')
-                        ? moment(item.rent_end_at).diff(moment(item.rent_start_at), 'minutes')
-                        : Math.round(count * rentalMinutes[item.rent_period]), 'minutes');
+                    : rentalEnd(start, this.matches('.rent-start') ? Number(item.rent_value) : count, item.rent_period);
 
-                if (!start.isValid() || !end.isValid() || !end.isAfter(start) || end.year() > 9999) {
+                if (!start.isValid() || !end.isValid() || end.isBefore(start) ||
+                    (end.isSame(start) && !['month', 'year'].includes(item.rent_period)) || end.year() > 9999) {
                     this.value = this.defaultValue;
                     this.setCustomValidity('Choose a valid rental range ending after the start.');
                     this.reportValidity();

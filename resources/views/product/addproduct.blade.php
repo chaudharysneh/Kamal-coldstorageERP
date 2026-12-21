@@ -391,20 +391,7 @@ body.dark .barcode-chip {
     color: #ff9f43;
 }
 
-        label.rent-switch {
-            display:flex; align-items:center; justify-content:space-between; gap:10px;
-            min-height:46px; padding:8px 14px; margin:0; border:1px solid #ced5df;
-            border-radius:6px; font-weight:600; cursor:pointer;
-        }
-        .rent-switch:has(input:checked) {background:#fff5e8;border-color:#ef932f;color:#713b08}
-        .rent-switch input[type=checkbox] {
-            appearance:none; flex:none; width:40px; height:22px; border:none; border-radius:16px;
-            background:#8995a8; margin:0; padding:3px; cursor:pointer;
-        }
-        .rent-switch input:checked {background:#da710b}
-        .rent-switch input::after {content:'';display:block;width:16px;height:16px;border-radius:50%;background:white}
-        .rent-switch input:checked::after {transform:translateX(18px)}
-        .rent-switch input:focus-visible {outline:2px solid #20365d;outline-offset:3px}
+        @include('product.rental-styles')
     </style>
     <div class="content">
         <div class="page-header ">
@@ -1825,26 +1812,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
         $(document).on("change", "#category_id", applyWarrantyDefaults);
 
-        // Rental fields toggle logic
-        $(document).on('change', '#is_rent_available_top, #is_rent_available', function() {
-            $('#is_rent_available_top, #is_rent_available').prop('checked', this.checked);
-            $('.rental-fields').toggle(this.checked);
-            $('.error_rent_period, .error_rent_price').empty();
-            if (this.checked) {
-                $('.error_price').empty();
-            } else {
-                $('#rent_period_top, #rent_period').val('').trigger('change.select2');
-                $('#rent_price_top, #rent_price').val('');
-            }
-        });
-        $(document).on('change', '#rent_period_top, #rent_period', function() {
-            $('#rent_period_top, #rent_period').not(this).val(this.value).trigger('change.select2');
-            $('.error_rent_period').empty();
-        });
-        $(document).on('input change', '#rent_price_top, #rent_price', function() {
-            $('#rent_price_top, #rent_price').not(this).val(this.value);
-            $('.error_rent_price').empty();
-        });
+        @include('product.rental-sync')
 
         $(document).ready(function() {
             $(document).on('click', '.submit', function(e) {

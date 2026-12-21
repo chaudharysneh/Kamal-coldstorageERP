@@ -523,12 +523,12 @@
                             🏪 Shop Settings
                         </button>
                     </li>
-                    <li class="nav-item" role="presentation">
+                    {{-- <li class="nav-item" role="presentation">
                         <button class="nav-link" id="rules-tab" data-bs-toggle="tab" data-bs-target="#company-rules"
                             type="button" role="tab" aria-controls="company-rules" aria-selected="false">
                             🏢 Company Rules
                         </button>
-                    </li>
+                    </li> --}}
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="terms-tab" data-bs-toggle="tab" data-bs-target="#delivery-terms"
                             type="button" role="tab" aria-controls="delivery-terms" aria-selected="false">

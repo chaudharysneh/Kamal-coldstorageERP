@@ -1809,11 +1809,11 @@
                 .notification-item.group-products { border-left: 3px solid #ff9f43; }
                 .notification-item.group-other { border-left: 3px solid #6b7280; }
             </style>
-            @if (\App\Services\BranchChatUnread::branchId($user))
+            {{-- @if (\App\Services\BranchChatUnread::branchId($user))
                 <li class="nav-item me-1 branch-chat-header-link">
                     @include('branch-chat.header-link')
                 </li>
-            @endif
+            @endif --}}
             <li class="nav-item dropdown me-1 notification-wrapper">
                 <a href="javascript:void(0);" class="nav-link position-relative notification-toggle"
                     data-notification-toggle title="Notifications">
@@ -1949,11 +1949,11 @@
     </div>
     @endif
 
-    @if (\App\Services\BranchChatUnread::branchId($user))
+    {{-- @if (\App\Services\BranchChatUnread::branchId($user))
         <div class="mobile-header-chat {{ $user->role === 'staff' ? 'mobile-header-chat-staff' : '' }}">
             @include('branch-chat.header-link')
         </div>
-    @endif
+    @endif --}}
     <div class="mobile-header-notification notification-wrapper">
         <a href="javascript:void(0);" class="nav-link position-relative notification-toggle"
             data-notification-toggle title="Notifications">

@@ -680,7 +680,8 @@ $(document).ready(function () {
                 $(this).daterangepicker(options);
                 
                 $(this).on('apply.daterangepicker', function(ev, picker) {
-                    if (!picker.endDate.isAfter(picker.startDate)) {
+                    if (picker.endDate.isBefore(picker.startDate) || (picker.endDate.isSame(picker.startDate) &&
+                        !['month', 'year'].includes($(this).closest('tr').data('rent-period')))) {
                         Swal.fire('Invalid dates', 'End must be after start.', 'warning');
                         return;
                     }

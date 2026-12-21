@@ -1,0 +1,5 @@
+﻿ITEMS,Item code,Category,HSN,COMPANY,Default MRP,Sale price,Purchase price,Online Store Price,Discount Type,Sale Discount,Minimum,Item Location,Tax Rate,Inclusive of Tax,Base Unit (x),Secondary Unit (y),Conversion Rate
+MD BUDDHA GOLD 4 IUI 350,MBG411205,MD MARBLE DUST,,PMS,500,350,0,350,Discount %,0,0,,,,PIECES,,
+1 MUKHI RUDRAKSH CEEZ,1MR11745,RUDRAKSH,,PMS,2500,1600,0,1600,Discount %,0,0,,,,PIECES,,
+12 MAHI VRAT TYOHAAR,12MVTPP,BOOKS,,PMS,300,200,0,200,Discount %,0,0,,,,PIECES,,
+Demo Unit Product SAMPLE_SUFFIX,DEMO-SAMPLE_SUFFIX,DEMO,,,100,80,60,80,,0,0,,,No,Demo Unit SAMPLE_SUFFIX,,

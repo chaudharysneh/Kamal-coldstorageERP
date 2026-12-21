@@ -1,0 +1,514 @@
+.helpline-login,
+.helpline-header-button,
+.helpline-sidebar-button,
+.helpline-modal {
+    --helpline-navy: #1b2850;
+    --helpline-orange: #ff9638;
+    --helpline-orange-text: #b64b00;
+    --helpline-muted: #52637c;
+    --helpline-border: #dce4ef;
+    --helpline-tint: #f7f9fc;
+    color: var(--helpline-navy);
+}
+
+.helpline-login {
+    margin-top: 16px;
+    padding: 10px 14px;
+    border: 1px dashed #ffc38a;
+    border-radius: 14px;
+    background: #fff7ef;
+    font-size: 12px;
+}
+
+.helpline-login-heading,
+.helpline-compact-hours,
+.helpline-sidebar-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+
+.helpline-login-heading {
+    justify-content: space-between;
+    font-weight: 700;
+}
+
+.helpline-login-heading strong,
+.helpline-login-heading i,
+.helpline-sidebar-heading i {
+    color: var(--helpline-orange-text);
+}
+
+.helpline-login-heading a {
+    color: var(--helpline-navy);
+    white-space: nowrap;
+}
+
+.helpline-compact-hours {
+    margin-top: 4px;
+    color: var(--helpline-muted);
+    font-size: 11px;
+}
+
+.helpline-compact-hours > span {
+    white-space: nowrap;
+}
+
+.helpline-compact-hours > span + span {
+    border-left: 1px solid #e6b991;
+    padding-left: 8px;
+}
+
+.helpline-header-button,
+.helpline-sidebar-button {
+    border: 1px solid var(--helpline-border);
+    background: var(--helpline-tint);
+    cursor: pointer;
+}
+
+.helpline-header-item {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+}
+
+.helpline-header-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 9px;
+    min-height: 36px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.helpline-header-icon {
+    position: relative;
+    font-size: 15px;
+}
+
+.helpline-header-dot {
+    position: absolute;
+    right: -3px;
+    top: 1px;
+    width: 8px;
+    height: 8px;
+    border: 1px solid white;
+    border-radius: 50%;
+    background: #8996a9;
+}
+
+.helpline-header-dot.is-online {
+    background: #16a34a;
+}
+
+.helpline-header-mobile {
+    display: none;
+}
+
+.helpline-sidebar-button {
+    display: block;
+    width: 100%;
+    padding: 6px 9px;
+    text-align: start;
+    border-color: #ffcfaa;
+    border-radius: 7px;
+    background: #fff7ef;
+    font-size: 12px;
+}
+
+.helpline-sidebar-heading {
+    gap: 5px;
+}
+
+.helpline-sidebar-heading .helpline-status {
+    margin-left: auto;
+    padding: 2px 7px;
+}
+
+.helpline-sidebar-button .helpline-compact-hours {
+    gap: 2px 4px;
+    font-size: 10px;
+}
+
+.helpline-sidebar-button .helpline-compact-hours > span + span {
+    padding-left: 4px;
+}
+
+.helpline-modal .modal-dialog {
+    max-width: 400px;
+}
+
+.helpline-modal .modal-content {
+    border: 0;
+    border-radius: 16px;
+    background: #fff;
+    color: var(--helpline-navy);
+    box-shadow: 0 15px 48px #111d4438;
+}
+
+:root[data-theme="dark"] #supportHelplineModal .modal-content {
+    background-color: #fff !important;
+}
+
+.helpline-modal .modal-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 16px;
+    border: 0;
+    background: linear-gradient(100deg, #1b2850, #24376a);
+    color: #fff;
+}
+
+.helpline-modal .modal-title {
+    color: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.helpline-modal .modal-header p {
+    margin: 2px 0 0;
+    color: #e0e7fa;
+    font-size: 11px;
+    line-height: 1.25;
+}
+
+.helpline-modal-icon {
+    display: grid;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border-radius: 11px;
+    background: var(--helpline-orange);
+    color: #fff;
+    font-size: 17px;
+    box-shadow: 0 3px 9px #ff96385e;
+}
+
+.helpline-close {
+    display: grid;
+    flex: 0 0 28px;
+    height: 28px;
+    margin-left: auto;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    color: white;
+    background: #ffffff30;
+}
+
+.helpline-modal .modal-body {
+    padding: 14px 16px 16px;
+    font-size: 12px;
+}
+
+.helpline-availability {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 49px;
+    padding: 8px 11px;
+    border: 1px solid var(--helpline-border);
+    border-radius: 10px;
+    background: var(--helpline-tint);
+    color: #374760;
+    font-size: 11px;
+    line-height: 1.35;
+}
+
+.helpline-availability.is-online {
+    border-color: #a6edbb;
+    background: #effcf3;
+}
+
+.helpline-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 7px;
+    border-radius: 18px;
+    background: #e9eef5;
+    color: #455470;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.helpline-status:empty {
+    display: none;
+}
+
+.helpline-status.is-online {
+    background: #d9f8e4;
+    color: #126437;
+}
+
+.helpline-availability .helpline-status::before {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #789;
+    content: '';
+}
+
+.helpline-availability .helpline-status.is-online::before {
+    background: #16a34a;
+}
+
+.helpline-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 12px 0 7px;
+}
+
+.helpline-section-heading h3 {
+    margin: 0;
+    color: var(--helpline-muted);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+}
+
+.helpline-section-heading i {
+    margin-right: 3px;
+}
+
+.helpline-clock {
+    padding: 2px 8px;
+    border: 1px solid var(--helpline-border);
+    border-radius: 12px;
+    background: var(--helpline-tint);
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.helpline-clock i,
+.helpline-schedule i {
+    color: var(--helpline-orange-text);
+}
+
+.helpline-schedule {
+    margin: 0;
+    padding: 3px 11px;
+    border: 1px solid var(--helpline-border);
+    border-radius: 10px;
+    background: var(--helpline-tint);
+    list-style: none;
+}
+
+.helpline-schedule li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 33px;
+    font-weight: 600;
+}
+
+.helpline-schedule li + li {
+    border-top: 1px dashed var(--helpline-border);
+}
+
+.helpline-schedule i {
+    width: 15px;
+    text-align: center;
+}
+
+.helpline-schedule strong {
+    margin-left: auto;
+    text-align: end;
+}
+
+.helpline-today {
+    padding: 1px 5px;
+    border-radius: 10px;
+    background: #fff0df;
+    color: #a34700;
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.helpline-closed {
+    color: #b52222;
+}
+
+.helpline-contact {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--helpline-border);
+    border-radius: 10px;
+}
+
+.helpline-contact + .helpline-contact {
+    margin-top: 7px;
+}
+
+.helpline-contact-icon {
+    display: grid;
+    flex: 0 0 32px;
+    height: 32px;
+    place-items: center;
+    border-radius: 8px;
+    background: #fff1e3;
+    color: var(--helpline-orange-text);
+    font-size: 14px;
+}
+
+.helpline-contact-whatsapp {
+    background: #e5f7ec;
+    color: #08783b;
+}
+
+.helpline-contact-email {
+    background: #efedff;
+    color: #4334bf;
+}
+
+.helpline-contact-details {
+    flex: 1;
+    min-width: 0;
+    margin-left: 4px;
+    line-height: 1.35;
+}
+
+.helpline-contact-details > span {
+    display: block;
+    color: var(--helpline-muted);
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.helpline-contact-details strong {
+    overflow-wrap: anywhere;
+}
+
+.helpline-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 27px;
+    padding: 0 8px;
+    border: 1px solid var(--helpline-border);
+    border-radius: 7px;
+    background: var(--helpline-tint);
+    color: var(--helpline-navy);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.helpline-action-call {
+    border-color: #ffd1a6;
+    background: var(--helpline-orange);
+    color: #342008;
+}
+
+.helpline-action-chat {
+    border-color: #138344;
+    background: #138344;
+    color: #fff;
+}
+
+.helpline-action:hover,
+.helpline-header-button:hover,
+.helpline-sidebar-button:hover,
+.helpline-close:hover {
+    filter: brightness(.92);
+}
+
+.helpline-action:hover {
+    color: var(--helpline-navy);
+}
+
+.helpline-action-chat:hover {
+    color: #fff;
+}
+
+.helpline-action:focus-visible,
+.helpline-header-button:focus-visible,
+.helpline-sidebar-button:focus-visible,
+.helpline-close:focus-visible,
+.helpline-login a:focus-visible {
+    outline: 2px solid #c3610a;
+    outline-offset: 2px;
+}
+
+@media (min-width: 992px) and (max-width: 1250px) {
+    .helpline-header-label {
+        display: none;
+    }
+}
+
+@media (min-width: 992px) {
+    body.mini-sidebar:not(.expand-menu) .helpline-sidebar-button {
+        padding: 7px;
+    }
+
+    body.mini-sidebar:not(.expand-menu) .helpline-sidebar-heading {
+        justify-content: center;
+    }
+
+    body.mini-sidebar:not(.expand-menu) .helpline-sidebar-heading strong,
+    body.mini-sidebar:not(.expand-menu) .helpline-sidebar-heading .helpline-status,
+    body.mini-sidebar:not(.expand-menu) .helpline-sidebar-button .helpline-compact-hours {
+        display: none;
+    }
+}
+
+@media (max-width: 991px) {
+    .helpline-header-item {
+        display: none;
+    }
+
+    .helpline-header-mobile {
+        display: block;
+        position: absolute;
+        top: 50%;
+        left: 45px;
+        z-index: 5;
+        transform: translateY(-50%);
+    }
+
+    .helpline-header-mobile .helpline-header-button {
+        justify-content: center;
+        min-width: 34px;
+        padding: 0 6px;
+    }
+
+    .helpline-header-label {
+        display: none;
+    }
+}
+
+@media (max-width: 575px) {
+    .header:has(.helpline-header-mobile) .header-left {
+        left: 82px !important;
+    }
+}
+
+@media (max-width: 365px) {
+    .helpline-modal .modal-body {
+        padding-inline: 11px;
+    }
+
+    .helpline-contact {
+        padding-inline: 7px;
+    }
+
+    .helpline-contact-details {
+        margin-left: 0;
+    }
+}

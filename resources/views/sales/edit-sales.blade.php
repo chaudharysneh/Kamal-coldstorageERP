@@ -1263,7 +1263,7 @@
                                                     @php
                                                         $dateRangeVal = '';
                                                         if($item->rent_start_at && $item->rent_end_at) {
-                                                            $dateRangeVal = \Carbon\Carbon::parse($item->rent_start_at)->format('d/m h:i A') . ' - ' . \Carbon\Carbon::parse($item->rent_end_at)->format('d/m h:i A');
+                                                            $dateRangeVal = \Carbon\Carbon::parse($item->rent_start_at)->format('d/m/Y h:i A') . ' - ' . \Carbon\Carbon::parse($item->rent_end_at)->format('d/m/Y h:i A');
                                                         }
                                                     @endphp
                                                     <input type="text" class="form-control form-control-sm rent-daterange" name="rent_daterange[{{ $item->product_id }}]" value="{{ $dateRangeVal }}" placeholder="Select date & time range" readonly>
@@ -1271,7 +1271,7 @@
                                                     <div class="rent-error text-danger mt-1" data-id="{{ $item->product_id }}" style="display:none; font-size:11px;"></div>
                                                 </div>
                                                 <div class="rent-box d-flex align-items-center gap-1 mt-1">
-                                                    <input type="number" class="rent-input" name="rent_value[{{ $item->product_id }}]" data-id="{{ $item->product_id }}" value="{{ $item->rent_value ?? 1 }}" min="1" style="width: 50px;">
+                                                    <input type="number" class="rent-input" readonly step="any" name="rent_value[{{ $item->product_id }}]" data-id="{{ $item->product_id }}" value="{{ $item->rent_value ?? 1 }}" min="0" style="width: 100px;">
                                                     <span class="rent-period">{{ $item->product->rent_period ?? 'day' }}</span>
                                                 </div>
                                             </div>
@@ -3619,7 +3619,7 @@ $(document).on('blur', '#tds-percentage-input', function() {
                             <div class="rent-error text-danger mt-1" data-id="${productId}" style="display:none; font-size:11px;"></div>
                         </div>
                         <div class="rent-box d-flex align-items-center gap-1 mt-1">
-                            <input type="number" class="rent-input" name="rent_value[${productId}]" data-id="${productId}" value="1" min="1" style="width: 50px;">
+                            <input type="number" class="rent-input" readonly step="any" name="rent_value[${productId}]" data-id="${productId}" value="1" min="0" style="width: 100px;">
                             <span class="rent-period">${rentPeriod}</span>
                         </div>
                     </div>
@@ -3818,13 +3818,13 @@ $(document).on('blur', '#tds-percentage-input', function() {
                                 const isRentalItem = $('.rentalToggle').is(':checked') && Number($row.data('rent')) === 1;
                                 const rentMultiplier = isRentalItem ? (parseFloat($row.find('.rent-input').val()) || 1) : 1;
 
-                                // Rental rates cover the full quantity for each period.
-                                const subTotal = price * (isRentalItem ? rentMultiplier : quantity);
+                                // Apply the unit rate to every stored unit.
+                                const subTotal = price * quantity * rentMultiplier;
 
                                 // Show or hide rental UI
                                 if (isRentalItem) {
                                     $row.find('.rental-ui-container').show();
-                                    $row.find('.rent-duration').text(rentMultiplier);
+                                    $row.find('.rent-duration').text(Number(rentMultiplier.toFixed(6)));
                                 } else {
                                     $row.find('.rental-ui-container').hide();
                                 }
@@ -5249,9 +5249,8 @@ $('#cash_amount, #online_amount').on('input', function() {
                                     const dateRange = $row.find('.rent-daterange').val();
                                     if (dateRange && dateRange.includes(' - ')) {
                                         const dates = dateRange.split(' - ');
-                                        // moment.js parses "DD/MM hh:mm A" assuming current year
-                                        formData.rent_start_at.push(moment(dates[0], "DD/MM hh:mm A").format("YYYY-MM-DD HH:mm:00"));
-                                        formData.rent_end_at.push(moment(dates[1], "DD/MM hh:mm A").format("YYYY-MM-DD HH:mm:00"));
+                                        formData.rent_start_at.push(moment(dates[0], "DD/MM/YYYY hh:mm A").format("YYYY-MM-DD HH:mm:00"));
+                                        formData.rent_end_at.push(moment(dates[1], "DD/MM/YYYY hh:mm A").format("YYYY-MM-DD HH:mm:00"));
                                     } else {
                                         formData.rent_start_at.push('');
                                         formData.rent_end_at.push('');
@@ -5417,6 +5416,8 @@ $('#cash_amount, #online_amount').on('input', function() {
 
                 {{-- ===== QUICK ADD CUSTOMER MODAL JS ===== --}}
                 <script>
+        @include('sales.rental-periods')
+
                 (function () {
                     var authToken = localStorage.getItem('authToken');
 
@@ -5818,18 +5819,28 @@ $('#cash_amount, #online_amount').on('input', function() {
                         
                         $('.rent-daterange').each(function() {
                             if (!$(this).data('daterangepicker')) {
+                                const dates = this.value.split(' - ');
+                                const range = dates.length === 2 ? {
+                                    startDate: moment(dates[0], 'DD/MM/YYYY hh:mm A'),
+                                    endDate: moment(dates[1], 'DD/MM/YYYY hh:mm A')
+                                } : {};
                                 $(this).daterangepicker({
+                                    ...range,
                                     timePicker: true,
-                                    timePickerIncrement: 15,
+                                    timePickerIncrement: 1,
                                     locale: {
-                                        format: 'DD/MM hh:mm A'
+                                        format: 'DD/MM/YYYY hh:mm A'
                                     },
                                     autoUpdateInput: false,
                                     drops: 'auto'
                                 });
                                 
                                 $(this).on('apply.daterangepicker', function(ev, picker) {
-                                    const dateText = picker.startDate.format('DD/MM hh:mm A') + ' - ' + picker.endDate.format('DD/MM hh:mm A');
+                                    if (!picker.endDate.isAfter(picker.startDate)) {
+                                        Swal.fire('Invalid dates', 'End must be after start.', 'warning');
+                                        return;
+                                    }
+                                    const dateText = picker.startDate.format('DD/MM/YYYY hh:mm A') + ' - ' + picker.endDate.format('DD/MM/YYYY hh:mm A');
                                     $(this).val(dateText);
                                     
                                     const $row = $(this).closest('tr');
@@ -5840,21 +5851,8 @@ $('#cash_amount, #online_amount').on('input', function() {
                                     const $error = $row.find('.rent-error');
                                     
                                     // Calculate duration
-                                    let duration = 1;
-                                    const msDiff = picker.endDate.toDate() - picker.startDate.toDate();
-                                    const hoursDiff = msDiff / (1000 * 60 * 60);
-                                    
-                                    if (periodType === 'hour') {
-                                        duration = Math.max(1, Math.ceil(hoursDiff));
-                                    } else if (periodType === 'day') {
-                                        duration = Math.max(1, Math.ceil(hoursDiff / 24));
-                                    } else if (periodType === 'month') {
-                                        duration = Math.max(1, Math.ceil(hoursDiff / (24 * 30)));
-                                    } else if (periodType === 'year') {
-                                        duration = Math.max(1, Math.ceil(hoursDiff / (24 * 365)));
-                                    }
-                                    
-                                    $durationSpan.text(duration);
+                                    const duration = rentalPeriods(picker.startDate, picker.endDate, periodType);
+                                    $durationSpan.text(Number(duration.toFixed(6)));
                                     $rentInput.val(duration);
                                     
                                     if (@json((bool) $sales->storage_reference)) {
@@ -5965,12 +5963,6 @@ $('#cash_amount, #online_amount').on('input', function() {
                         }
 
                         applyWholesalePricesToTable(isChecked);
-                    });
-
-                    $(document).on('input', '.rent-input', function() {
-                        const val = parseInt($(this).val()) || 1;
-                        $(this).closest('tr').find('.rent-duration').text(val);
-                        calculateAllTotals();
                     });
 
                     // Init on page load if rental is already checked

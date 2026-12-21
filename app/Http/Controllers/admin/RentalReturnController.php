@@ -181,7 +181,8 @@ class RentalReturnController extends Controller
             ->where('isDeleted', 0)
             ->get();
 
-        return view('rentalreturn.createrentalreturn', compact('invoiceNumbers', 'banks'));
+        $rentalMode = DB::table('settings')->where('branch_id', $branchId)->value('rental_billing_mode');
+        return view('rentalreturn.createrentalreturn', compact('invoiceNumbers', 'banks', 'rentalMode'));
     }
 
     public function getRentalDetails(Request $request, $invoiceNumber)

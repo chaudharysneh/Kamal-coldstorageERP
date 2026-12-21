@@ -480,6 +480,8 @@
 
 @push('js')
 <script>
+        @include('sales.rental-periods')
+
 $(document).ready(function () {
     const authToken = localStorage.getItem("authToken");
     let globalCurrencySymbol   = '₹';
@@ -601,7 +603,7 @@ $(document).ready(function () {
 
                     let dateRangeStr = '';
                     if (item.rent_start_at && item.rent_end_at) {
-                        dateRangeStr = moment(item.rent_start_at).format('DD/MM hh:mm A') + ' - ' + moment(item.rent_end_at).format('DD/MM hh:mm A');
+                        dateRangeStr = moment(item.rent_start_at).format('DD/MM/YYYY hh:mm A') + ' - ' + moment(item.rent_end_at).format('DD/MM/YYYY hh:mm A');
                     }
 
                     const row = `
@@ -658,9 +660,9 @@ $(document).ready(function () {
             if (!$(this).data('daterangepicker')) {
                 let options = {
                     timePicker: true,
-                    timePickerIncrement: 15,
+                    timePickerIncrement: 1,
                     locale: {
-                        format: 'DD/MM hh:mm A'
+                        format: 'DD/MM/YYYY hh:mm A'
                     },
                     autoUpdateInput: false,
                     drops: 'auto'
@@ -670,15 +672,19 @@ $(document).ready(function () {
                 if (existingVal) {
                     const dates = existingVal.split(' - ');
                     if (dates.length === 2) {
-                        options.startDate = moment(dates[0], 'DD/MM hh:mm A');
-                        options.endDate = moment(dates[1], 'DD/MM hh:mm A');
+                        options.startDate = moment(dates[0], 'DD/MM/YYYY hh:mm A');
+                        options.endDate = moment(dates[1], 'DD/MM/YYYY hh:mm A');
                     }
                 }
 
                 $(this).daterangepicker(options);
                 
                 $(this).on('apply.daterangepicker', function(ev, picker) {
-                    const dateText = picker.startDate.format('DD/MM hh:mm A') + ' - ' + picker.endDate.format('DD/MM hh:mm A');
+                    if (!picker.endDate.isAfter(picker.startDate)) {
+                        Swal.fire('Invalid dates', 'End must be after start.', 'warning');
+                        return;
+                    }
+                    const dateText = picker.startDate.format('DD/MM/YYYY hh:mm A') + ' - ' + picker.endDate.format('DD/MM/YYYY hh:mm A');
                     $(this).val(dateText);
                     
                     const $row = $(this).closest('tr');
@@ -691,23 +697,8 @@ $(document).ready(function () {
                     const baseGst = parseFloat($qtyInput.data('base-gst-total')) || 0;
                     const baseDiscount = parseFloat($qtyInput.data('base-discount')) || 0;
                     
-                    let duration = 1;
-                    const msDiff = picker.endDate.toDate() - picker.startDate.toDate();
-                    const hoursDiff = msDiff / (1000 * 60 * 60);
-                    
-                    if (periodType === 'hour') {
-                        duration = Math.max(1, Math.ceil(hoursDiff));
-                    } else if (periodType === 'day') {
-                        duration = Math.max(1, Math.ceil(hoursDiff / 24));
-                    } else if (periodType === 'week') {
-                        duration = Math.max(1, Math.floor(hoursDiff / (24 * 7)));
-                    } else if (periodType === 'month') {
-                        duration = Math.max(1, Math.ceil(hoursDiff / (24 * 30)));
-                    } else if (periodType === 'year') {
-                        duration = Math.max(1, Math.ceil(hoursDiff / (24 * 365)));
-                    }
-                    
-                    $durationSpan.text(duration);
+                    const duration = rentalPeriods(picker.startDate, picker.endDate, periodType);
+                    $durationSpan.text(Number(duration.toFixed(6)));
                     $durationInput.val(duration);
                     $endDateInput.val(picker.endDate.format('YYYY-MM-DD HH:mm:00'));
                     

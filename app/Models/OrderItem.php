@@ -44,6 +44,7 @@ class OrderItem extends Model
 
     protected $casts = [
         'product_gst_details' => 'array',
+        'rent_value' => 'float',
         'quantity' => 'decimal:2',
         'free_quantity' => 'decimal:3',
     ];

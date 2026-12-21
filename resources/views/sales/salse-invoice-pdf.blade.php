@@ -721,7 +721,7 @@
                         </td>
                         @if($isRentalOrder)
                         <td style="padding:2px 3px; text-align:center;">
-                            {{ $item->rent_value ? $item->rent_value . ' ' . ($item->rent_period ?? 'Days') : '-' }}
+                            {{ $item->rent_value ? round((float) $item->rent_value, 6) . ' ' . ($item->rent_period ?? 'Days') : '-' }}
                         </td>
                         <td style="padding:2px 3px; text-align:center;">
                             {{ $item->rent_price ? $ipMoney($item->rent_price, $setting) . ' /Per ' . ($item->rent_period ? rtrim($item->rent_period, 's') : 'Day') : '-' }}
@@ -760,13 +760,13 @@
 
                         $rentMultiplier = 1;
                         if ($isRentalOrder) {
-                            $rentMultiplier = max(1, (int)($item->rent_value ?? 1));
+                            $rentMultiplier = (float) ($item->rent_value ?? 1);
                         }
 
                         // ✅ price IS exclusive base price; lineTotal = baseUnitPrice × qty
                         $lineTotal = $isRentalOrder && $item->total_amount !== null
                             ? (float) $item->total_amount + (float) $item->discount_amount - (float) $item->product_gst_total
-                            : (float) $item->price * ($isRentalOrder ? $rentMultiplier : (float) $item->quantity);
+                            : (float) $item->price * (float) $item->quantity * $rentMultiplier;
 
                         $rowGstDetails = $item->product_gst_details;
                         if (is_string($rowGstDetails)) {
@@ -1109,11 +1109,11 @@
                             foreach ($orderItems as $item) {
                                 $rentMultiplier = 1;
                                 if ($isRentalOrder) {
-                                    $rentMultiplier = max(1, (int)($item->rent_value ?? 1));
+                                    $rentMultiplier = (float) ($item->rent_value ?? 1);
                                 }
                                 $lineTotal = $isRentalOrder && $item->total_amount !== null
                                     ? (float) $item->total_amount + (float) $item->discount_amount - (float) $item->product_gst_total
-                                    : (float) $item->price * ($isRentalOrder ? $rentMultiplier : (float) $item->quantity);
+                                    : (float) $item->price * (float) $item->quantity * $rentMultiplier;
                                 $subTotal += $lineTotal;
                                 $totalDiscount += (float)($item->discount_amount ?? 0);
 

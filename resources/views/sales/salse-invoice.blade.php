@@ -692,7 +692,7 @@
                             if (item.total_amount != null) {
                                 return Number(item.total_amount) + Number(item.discount_amount || 0) - Number(item.product_gst_total || 0);
                             }
-                            return rate * Math.max(1, Number(item.rent_value) || 1);
+                            return rate * Number(item.quantity) * (Number(item.rent_value) || 1);
                         };
                         const quotationStatus = sale.quotation_status || 'sales';
                         const isAdvanceReceipt = quotationStatus === 'advance_receipt';
@@ -1257,7 +1257,7 @@
 
                             let rentMultiplier = 1;
                             if (isRentalOrder) {
-                                rentMultiplier = parseInt(item.rent_value) || 1;
+                                rentMultiplier = Number(item.rent_value) || 1;
                                 if (rentMultiplier <= 0) rentMultiplier = 1;
                             }
 
@@ -1349,7 +1349,7 @@
 
                             let rentalColumns = '';
                             if (isRentalOrder) {
-                                let rentValue = item.rent_value ? `${item.rent_value} ${item.rent_period || 'Days'}` : '-';
+                                let rentValue = item.rent_value ? `${Number(Number(item.rent_value).toFixed(6))} ${item.rent_period || 'Days'}` : '-';
                                 let rentPrice = item.rent_price ? `${formatCurrency(item.rent_price, company_info.currency_symbol, company_info.currency_position)} /Per ${item.rent_period ? item.rent_period.replace(/s$/, '') : 'Day'}` : '-';
                                 
                                 let startDate = '-';

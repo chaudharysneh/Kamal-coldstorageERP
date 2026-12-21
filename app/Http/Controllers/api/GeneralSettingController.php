@@ -618,6 +618,7 @@ class GeneralSettingController extends Controller
         $validator = Validator::make($request->all(), [
             'advance_receipt'   => 'nullable|boolean',
             'rental'            => 'nullable|boolean',
+            'rental_billing_mode' => 'sometimes|required|in:utilised,full',
             'financial_year'    => 'nullable|boolean',
             'tds_apply'         => 'nullable|boolean',
             'show_assign_staff' => 'nullable|boolean',
@@ -647,6 +648,9 @@ class GeneralSettingController extends Controller
 
         if ($request->has('advance_receipt')) {
             $settings->advance_receipt = (int) $request->advance_receipt;
+        }
+        if ($request->has('rental_billing_mode')) {
+            $settings->rental_billing_mode = $request->rental_billing_mode;
         }
         if ($request->has('rental')) {
             $settings->rental = (int) $request->rental;

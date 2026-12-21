@@ -86,11 +86,11 @@ class PlanController extends Controller
     public function myplan()
     {
         $user = auth()->user();
-        if (!$user->plan_id) {
-            return redirect()->route('auth.profile')->with('error', 'No active plan found.');
+        $plan = $user->plan;
+        $branchId = in_array($user->role, ['admin', 'sub-admin'], true) ? $user->id : $user->branch_id;
+        if (!$plan && $branchId) {
+            $plan = Plan::where('sub_branch_id', $branchId)->where('is_active', 1)->latest('id')->first();
         }
-
-        $plan = Plan::find($user->plan_id);
 
         return view('plans.myplan', compact('user', 'plan'));
     }

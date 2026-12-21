@@ -2039,12 +2039,15 @@
                         <!-- Status Filter -->
                         <div class="col-md-2 col-6 filter-field">
                             <div class="mb-1 custom-select2">
+                                @php
+                                    $openRentalRecords = request()->query('status') === 'rental';
+                                @endphp
                                 <select id="filter-status" class="form-control form-control-sm filter-select2"
                                     data-placeholder="All Statuses">
                                     <option value="all">All Statuses</option>
-                                    <option value="sales" selected>Sales</option>
+                                    <option value="sales" @selected(!$openRentalRecords)>Sales</option>
                                     <option value="quotation">Quotation</option>
-                                    <option value="rental">Rental</option>
+                                    <option value="rental" @selected($openRentalRecords)>Rental</option>
                                     <option value="advance_receipt">Advance Receipt</option>
                                     <option value="transfer">Transfer</option>
                                 </select>
@@ -2068,10 +2071,10 @@
                 </div>
 
                 <div class="sl-status-tabs" id="slStatusTabs" role="tablist" aria-label="Order type">
-                    <button type="button" class="sl-status-tab active" data-status="sales">Sales</button>
+                    <button type="button" class="sl-status-tab{{ $openRentalRecords ? '' : ' active' }}" data-status="sales">Sales</button>
                     <button type="button" class="sl-status-tab" data-status="transfer">Transfer</button>
                     <button type="button" class="sl-status-tab" data-status="quotation">Quotation</button>
-                    <button type="button" class="sl-status-tab" data-status="rental">Rental</button>
+                    <button type="button" class="sl-status-tab{{ $openRentalRecords ? ' active' : '' }}" data-status="rental">Rental</button>
                     @if(app('hasPermission')(2, 'edit'))
                         <a class="storage-launch" href="{{ route('storage.scan') }}" data-storage-open><i class="fas fa-qrcode"></i> Scan QR / Outward</a>
                     @endif

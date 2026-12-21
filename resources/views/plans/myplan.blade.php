@@ -17,6 +17,12 @@
         </div>
     </div>
 
+    @if (!$plan)
+        <div class="card p-4 text-center">
+            <h5>No plan assigned</h5>
+            <p class="mb-0 text-muted">No subscription plan is linked to this account or branch.</p>
+        </div>
+    @else
     @php
         $planDaysRemaining = 0;
         if ($plan->end_date) {
@@ -91,5 +97,6 @@
             </div>
         </div>
     </div>
+    @endif
 </div>
 @endsection

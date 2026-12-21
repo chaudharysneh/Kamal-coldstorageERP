@@ -1747,6 +1747,14 @@
                         </li>
                         @endif
                         @endif
+                        @if (app('hasPermission')(2, 'view') && optional(\App\Models\Setting::first())->rental)
+                        <li>
+                            <a class="dropdown-item d-flex align-items-center py-2" href="{{ route('sales.list', ['status' => 'rental']) }}" style="font-size: 14px; font-weight: 500;">
+                                <i class="fas fa-clipboard-list text-warning me-2" style="font-size: 16px; width: 20px; text-align: center;" aria-hidden="true"></i>
+                                Rental Records
+                            </a>
+                        </li>
+                        @endif
                     </ul>
                 </div>
             @endif

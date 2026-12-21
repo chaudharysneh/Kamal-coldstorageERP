@@ -2233,16 +2233,32 @@ class SalesController extends Controller
             $branchSetting = Setting::where('branch_id', $branchIdToUse)->first();
             if ($isRental) {
                 $items = $request->items;
+                $originalLines = $request->filled('edit_order_id')
+                    && (int) $request->edit_order_id === (int) $request->convert_order_id
+                    ? OrderItem::where('order_id', $request->edit_order_id)
+                        ->where('branch_id', $branchIdToUse)->where('is_rental', 1)->get()->keyBy('id')
+                    : collect();
                 foreach ($items as $index => $line) {
                     $product = $products->get($line['product_id']);
-                    if (!$product?->is_rent_available) {
+                    $original = $originalLines->get($line['original_rental_item_id'] ?? null);
+                    if ($original && (int) $original->product_id !== (int) $line['product_id']) {
+                        $original = null;
+                    }
+                    if (!$original && !$product?->is_rent_available) {
                         $items[$index]['is_rental'] = 0;
                         continue;
                     }
-                    $period = $product->rent_period ?: 'day';
+                    $period = $original?->rent_period ?: ($product->rent_period ?: 'day');
                     $items[$index]['is_rental'] = 1;
                     $items[$index]['rent_period'] = $period;
                     $items[$index]['rent_price'] = $line['price'];
+                    // Preserve the billed duration when an edit leaves the rental dates intact.
+                    if ($original?->rent_value > 0 && $original->rent_start_at && $original->rent_end_at
+                        && $original->rent_start_at === ($line['rent_start_at'] ?? null)
+                        && $original->rent_end_at === ($line['rent_end_at'] ?? null)) {
+                        $items[$index]['rent_value'] = $original->rent_value;
+                        continue;
+                    }
                     $items[$index]['rent_value'] = RentalBilling::periods(
                         $line['rent_start_at'] ?? null, $line['rent_end_at'] ?? null,
                         $period, $branchSetting->rental_billing_mode ?? 'utilised'

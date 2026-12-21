@@ -12762,8 +12762,13 @@
                             if (selectedItems.has(cartId)) {
                                 let item = selectedItems.get(cartId);
                                 item.name = p.name || item.name;
-                                item.price = formatCurrency(parseFloat(p.price || item.price).toFixed(2),
-                                    '{{ $currency_symbol }}', '{{ $currency_position }}');
+                                if ($('.rentalToggle').is(':checked') && Number(item.is_rent_available) === 1) {
+                                    item.rent_price = item.billRentalRate ?? p.rent_price ?? item.rent_price;
+                                    item.price = item.rent_price ?? item.price;
+                                } else {
+                                    item.price = formatCurrency(parseFloat(p.price || item.price).toFixed(2),
+                                        '{{ $currency_symbol }}', '{{ $currency_position }}');
+                                }
                                 item.stock = p.quantity !== undefined ? p.quantity : item.stock;
                                 item.gst_option = p.gst_option || item.gst_option;
                                 item.product_gst = p.product_gst !== undefined ? p.product_gst : item
@@ -15242,7 +15247,8 @@
                         productId: numericId,
                         categoryId: productData.categoryId,
                         name: productData.productName,
-                        price: finalPrice,
+                        price: $('.rentalToggle').is(':checked') && Number(productData.isRentAvailable) === 1
+                            ? (productData.rentPrice ?? finalPrice) : finalPrice,
                         purchase_price: productData.purchasePrice,
                         image: productData.productImage,
                         quantity: addQty,
@@ -18821,8 +18827,13 @@
                     amount = 0;
                 }
 
-                item.price = formatCurrency(amount.toFixed(2), '{{ $currency_symbol }}',
-                    '{{ $currency_position }}');
+                if ($('.rentalToggle').is(':checked') && Number(item.is_rent_available) === 1) {
+                    // Keep the override on this bill line, never on the catalogue product.
+                    item.price = item.rent_price = item.billRentalRate = Number(amount.toFixed(2));
+                } else {
+                    item.price = formatCurrency(amount.toFixed(2), '{{ $currency_symbol }}',
+                        '{{ $currency_position }}');
+                }
 
                 let baseTotal = getItemBaseAmount(item);
 
@@ -19923,6 +19934,7 @@
                         rent_value: item.rent_value || null,
                         rent_period: item.rent_period || null,
                         is_rental: isRentalItem ? 1 : 0,
+                        original_rental_item_id: item.original_rental_item_id || null,
                         rent_price: isRentalItem ? price : null,
                         rent_start_at: item.rent_start_at || null,
                         rent_end_at: item.rent_end_at || null
@@ -23494,6 +23506,12 @@
                                 ...item.product
                             };
                             product._ratePicked = true;
+                            const savedRental = isPosEdit && Number(item.is_rental) === 1;
+                            if (savedRental) {
+                                product.is_rent_available = 1;
+                                product.rent_price = item.price ?? item.rent_price ?? product.rent_price;
+                                product.rent_period = item.rent_period || product.rent_period;
+                            }
                             product.price = item.price;
                             product.sale_price = item.price;
                             product.discount_percentage = item.discount_percentage;
@@ -23507,6 +23525,17 @@
                             const cartId = window.lastScannedCartId;
                             if (cart && cartId && cart.has(cartId)) {
                                 const cartItem = cart.get(cartId);
+                                if (savedRental) {
+                                    cartItem.original_rental_item_id = item.id;
+                                    cartItem.price = cartItem.rent_price = Number(product.rent_price);
+                                    if (cartItem.price !== Number(item.product.rent_price)) {
+                                        cartItem.billRentalRate = cartItem.price;
+                                    }
+                                    cartItem.rent_period = product.rent_period;
+                                    cartItem.rent_start_at = item.rent_start_at;
+                                    cartItem.rent_end_at = item.rent_end_at;
+                                    cartItem.rent_value = Number(item.rent_value) || 1;
+                                }
                                 if (item.discount_percentage != null) {
                                     cartItem.discount_percentage = Number(item.discount_percentage) || 0;
                                 }

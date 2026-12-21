@@ -1960,6 +1960,7 @@ class SalesController extends Controller
         if ($convertOrderId) {
             $convertOrder = \App\Models\Order::with(['user', 'exchangeMaterial', 'exchangeType', 'labour_items.labourItem', 'order_items' => function ($query) {
                 $cols = [
+                    'is_rental', 'rent_price', 'rent_period', 'rent_value', 'rent_start_at', 'rent_end_at',
                     'id',
                     'order_id',
                     'product_id',

@@ -378,7 +378,9 @@
                                 @endif
                                 @if (app('hasPermission')(2, 'add'))
                                     <li><a href="{{ route('sales.add', ['sale_type' => 'sales']) }}" data-search="new sales bill add erp">New Sales</a></li>
+                                    @if(salesSettingEnabled(\App\Models\Setting::first(), 'quotation', true))
                                     <li><a href="{{ route('sales.add', ['sale_type' => 'quotation']) }}" data-search="new quotation add erp">New Quotation</a></li>
+                                    @endif
                                     @if(optional(\App\Models\Setting::first())->rental)
                                     <li><a href="{{ route('sales.add', ['sale_type' => 'rental']) }}" data-search="new rental add erp">New Rental</a></li>
                                     @endif

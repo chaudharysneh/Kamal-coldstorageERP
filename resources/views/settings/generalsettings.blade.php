@@ -1678,6 +1678,39 @@
 
                             <div class="col-lg-3 col-sm-6 col-6">
                                 <div class="form-group">
+                                    <label>Quotation</label>
+                                    <select id="quotation" name="quotation" class="form-select">
+                                        <option value="1" selected>On</option>
+                                        <option value="0">Off</option>
+                                    </select>
+                                    <small class="text-muted">Show Quotation option on Add Sale.</small>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-3 col-sm-6 col-6">
+                                <div class="form-group">
+                                    <label>Wholesale</label>
+                                    <select id="wholesale" name="wholesale" class="form-select">
+                                        <option value="1" selected>On</option>
+                                        <option value="0">Off</option>
+                                    </select>
+                                    <small class="text-muted">Show Wholesale option on Add Sale.</small>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-3 col-sm-6 col-6">
+                                <div class="form-group">
+                                    <label>Transfer</label>
+                                    <select id="transfer" name="transfer" class="form-select">
+                                        <option value="1" selected>On</option>
+                                        <option value="0">Off</option>
+                                    </select>
+                                    <small class="text-muted">Show Transfer option on Add Sale.</small>
+                                </div>
+                            </div>
+
+                            <div class="col-lg-3 col-sm-6 col-6">
+                                <div class="form-group">
                                     <label>Financial Year</label>
                                     <select id="financial_year" name="financial_year" class="form-select">
                                         <option value="1">On</option>
@@ -2589,6 +2622,13 @@
                             '0' :
                             String(Number(settings.rental))
                         );
+                        ["quotation", "wholesale", "transfer"].forEach(function(field) {
+                            $("#" + field).val(
+                                settings[field] === null || settings[field] === undefined ?
+                                '1' :
+                                String(Number(settings[field]))
+                            );
+                        });
                         // Sales Settings new fields
                         $("#show_assign_staff").val(
                             settings.show_assign_staff === null || settings.show_assign_staff ===
@@ -3597,6 +3637,9 @@
                 const data = {
                     advance_receipt: $("#advance_receipt").val(),
                     rental: $("#rental").val(),
+                    quotation: $("#quotation").val(),
+                    wholesale: $("#wholesale").val(),
+                    transfer: $("#transfer").val(),
                     financial_year: $("#financial_year").val(),
                     tds_apply: $("#tds_apply").val(),
                     show_assign_staff: $("#show_assign_staff").val(),

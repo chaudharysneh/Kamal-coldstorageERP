@@ -2283,6 +2283,26 @@
 
             @if (
                 $showErpDashboard &&
+                    in_array($role, ['inventory-manager', 'purchase-manager', 'admin', 'sub-admin']) &&
+                    $showErpRecentRentals &&
+                    salesSettingEnabled(\App\Models\Setting::first(), 'rental', false))
+                <div class="col-lg col-sm-6 col-6 d-flex">
+                    <a href="{{ route('product.list') }}" class="color_box box2">
+                        <div class="dash-count das2">
+                            <div class="dash-counts">
+                                <h4>{{ number_format($rentalProductsCount, 0) }}</h4>
+                                <h5>Total Rental</h5>
+                            </div>
+
+                            <div class="dash-imgs">
+                                <i class="fas fa-box-open"></i>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            @endif
+            @if (
+                $showErpDashboard &&
                     in_array($role, ['inventory-manager', 'sales-manager', 'admin', 'sub-admin']) &&
                     $showErpSalesInvoiceCount)
                 <div class="col-lg col-sm-6 col-6 d-flex">
@@ -2342,27 +2362,9 @@
                     </a>
                 </div>
             @endif
-            @if (
-                $showErpDashboard &&
-                    in_array($role, ['inventory-manager', 'purchase-manager', 'admin', 'sub-admin']) &&
-                    $showErpRecentRentals)
-                <div class="col-lg col-sm-6 col-6 d-flex">
-                    <a href="{{ route('product.list') }}" class="color_box box2">
-                        <div class="dash-count das2">
-                            <div class="dash-counts">
-                                <h4>{{ number_format($rentalProductsCount, 0) }}</h4>
-                                <h5>Total Rental</h5>
-                            </div>
+            
 
-                            <div class="dash-imgs">
-                                <i class="fas fa-box-open"></i>
-                            </div>
-                        </div>
-                    </a>
-                </div>
-            @endif
-
-            @if ($showErpDashboard && in_array($role, ['inventory-manager', 'sales-manager', 'admin', 'sub-admin']))
+            @if ($showErpDashboard && in_array($role, ['inventory-manager', 'sales-manager', 'admin', 'sub-admin']) && salesSettingEnabled(\App\Models\Setting::first(), 'quotation', true))
                 <div class="col-lg col-sm-6 col-6 d-flex">
                     <a href="{{ route('sales.list') }}" class="color_box box3">
                         <div class="dash-count das3">
@@ -2889,6 +2891,81 @@
                 <div class="row mt-4">
                     @if (
                         $showErpDashboard &&
+                            in_array($role, ['inventory-manager', 'purchase-manager', 'admin', 'sub-admin']) &&
+                            $showErpRecentRentals &&
+                            salesSettingEnabled(\App\Models\Setting::first(), 'rental', false))
+                        <div class="col-md-4">
+                            <div class="card mb-4"
+                                style="border-radius: 8px; overflow: hidden; border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+
+                                <div class="card-header d-flex justify-content-between align-items-center"
+                                    style="background-color: #e87b1e; padding: 12px 16px; border-bottom: none;">
+
+                                    <h4 class="card-title mb-0" style="color:#fff;font-size:16px;font-weight:500;">
+                                        Recent Rentals
+                                    </h4>
+
+                                    <a href="{{ route('sales.list') }}?type=rental" class="btn btn-sm"
+                                        style="background:#fff;color:#e87b1e;border:none;border-radius:4px;font-weight:600;padding:4px 16px;">
+                                        View All
+                                    </a>
+                                </div>
+
+                                <div class="card-body p-0"
+                                    style="border:1px solid #f0f0f0;border-top:none;border-radius:0 0 8px 8px;">
+
+                                    <div class="table-responsive">
+
+                                        <table class="table mb-0">
+
+                                            <thead style="background:#f9fafb;">
+                                                <tr>
+                                                    <th>Order ID</th>
+                                                    <th>Product Name</th>
+                                                    <th>Grand Total</th>
+                                                    <th>Rental Date</th>
+                                                </tr>
+                                            </thead>
+
+                                            <tbody>
+
+                                                @forelse($latestRentals as $rent)
+                                                    <t+r>
+                                                        <td>
+                                                            {{ $rent->order_number }}
+                                                            <div style="font-size: 11px; color: #6b7280; margin-top: 2px;">{{ $rent->customer_name ?? 'N/A' }}</div>
+                                                        </td>
+
+                                                        <td><span class="dashboard-product-name" style="color: #374151; font-weight: 500;">{{ $rent->product_name ?? '-' }}</span></td>
+
+                                                        <td>
+                                                            {{ $currencySymbol }}
+                                                            {{ number_format($rent->total_amount, 2) }}
+                                                        </td>
+
+                                                        <td>
+                                                            {{ \Carbon\Carbon::parse($rent->order_date)->format('d M Y') }}
+                                                        </td>
+                                                    </tr>
+                                                @empty
+                                                    <tr>
+                                                        <td colspan="4" class="text-center">
+                                                            No rental records found.
+                                                        </td>
+                                                    </tr>
+                                                @endforelse
+
+                                            </tbody>
+
+                                        </table>
+
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+                    @if (
+                        $showErpDashboard &&
                             in_array($role, ['inventory-manager', 'sales-manager', 'admin', 'sub-admin']) &&
                             $showErpRecentSales)
                         <div class="col-md-4">
@@ -3061,80 +3138,7 @@
                         </div>
                     @endif
 
-                    @if (
-                        $showErpDashboard &&
-                            in_array($role, ['inventory-manager', 'purchase-manager', 'admin', 'sub-admin']) &&
-                            $showErpRecentRentals)
-                        <div class="col-md-4">
-                            <div class="card mb-4"
-                                style="border-radius: 8px; overflow: hidden; border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
-
-                                <div class="card-header d-flex justify-content-between align-items-center"
-                                    style="background-color: #e87b1e; padding: 12px 16px; border-bottom: none;">
-
-                                    <h4 class="card-title mb-0" style="color:#fff;font-size:16px;font-weight:500;">
-                                        Recent Rentals
-                                    </h4>
-
-                                    <a href="{{ route('sales.list') }}?type=rental" class="btn btn-sm"
-                                        style="background:#fff;color:#e87b1e;border:none;border-radius:4px;font-weight:600;padding:4px 16px;">
-                                        View All
-                                    </a>
-                                </div>
-
-                                <div class="card-body p-0"
-                                    style="border:1px solid #f0f0f0;border-top:none;border-radius:0 0 8px 8px;">
-
-                                    <div class="table-responsive">
-
-                                        <table class="table mb-0">
-
-                                            <thead style="background:#f9fafb;">
-                                                <tr>
-                                                    <th>Order ID</th>
-                                                    <th>Product Name</th>
-                                                    <th>Grand Total</th>
-                                                    <th>Rental Date</th>
-                                                </tr>
-                                            </thead>
-
-                                            <tbody>
-
-                                                @forelse($latestRentals as $rent)
-                                                    <tr>
-                                                        <td>
-                                                            {{ $rent->order_number }}
-                                                            <div style="font-size: 11px; color: #6b7280; margin-top: 2px;">{{ $rent->customer_name ?? 'N/A' }}</div>
-                                                        </td>
-
-                                                        <td><span class="dashboard-product-name" style="color: #374151; font-weight: 500;">{{ $rent->product_name ?? '-' }}</span></td>
-
-                                                        <td>
-                                                            {{ $currencySymbol }}
-                                                            {{ number_format($rent->total_amount, 2) }}
-                                                        </td>
-
-                                                        <td>
-                                                            {{ \Carbon\Carbon::parse($rent->order_date)->format('d M Y') }}
-                                                        </td>
-                                                    </tr>
-                                                @empty
-                                                    <tr>
-                                                        <td colspan="4" class="text-center">
-                                                            No rental records found.
-                                                        </td>
-                                                    </tr>
-                                                @endforelse
-
-                                            </tbody>
-
-                                        </table>
-
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    @endif
+                    
                 </div>
             </div>
 

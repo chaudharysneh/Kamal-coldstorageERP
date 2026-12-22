@@ -6858,9 +6858,11 @@
                                 <a href="{{ route('sales.add', ['sale_type' => 'sales']) }}"
                                     class="btn px-3 py-1 text-white text-nowrap"
                                     style="background-color:#22c55e; border-color:#22c55e; font-weight:600; font-size:13px;">Sales</a>
-                                <a href="{{ route('sales.add', ['sale_type' => 'quotation']) }}"
-                                    class="btn px-3 py-1 text-white text-nowrap"
-                                    style="background-color:#ff9f43; border-color:#ff9f43; font-weight:600; font-size:13px;">Quotation</a>
+                                @if ($posShow['quotation'] ?? salesSettingEnabled(\App\Models\Setting::first(), 'quotation', true))
+                                    <a href="{{ route('sales.add', ['sale_type' => 'quotation']) }}"
+                                        class="btn px-3 py-1 text-white text-nowrap"
+                                        style="background-color:#ff9f43; border-color:#ff9f43; font-weight:600; font-size:13px;">Quotation</a>
+                                @endif
                                 @if ($posShow['advance_receipt'] ?? optional(\App\Models\Setting::first())->advance_receipt)
                                     <a href="{{ route('sales.add', ['sale_type' => 'advance_receipt']) }}"
                                         class="btn px-3 py-1 text-white text-nowrap"
@@ -7181,7 +7183,7 @@
         <div class="pos-action-toolbar" id="posActionToolbar">
             <div class="pos-action-toolbar-row">
                 <div class="pos-toolbar-group pos-toolbar-modes">
-                            @if ($role == 'admin' || $role == 'staff' || $role == 'sub-admin')
+                            @if (($role == 'admin' || $role == 'staff' || $role == 'sub-admin') && ($posShow['quotation'] ?? salesSettingEnabled(\App\Models\Setting::first(), 'quotation', true)))
                         <label class="pos-toolbar-chip" for="quotationToggle2">
                             <input class="quotationToggle" type="checkbox" id="quotationToggle2"
                                         value="quotation" {{ $isQuotationMode ? 'checked' : '' }}>
@@ -7207,15 +7209,19 @@
                             </a>
                         @endif
                             @endif
+                    @if ($posShow['wholesale'] ?? salesSettingEnabled(\App\Models\Setting::first(), 'wholesale', true))
                     <label class="pos-toolbar-chip" for="wholesaleToggle2">
                         <input class="wholesaleToggle" type="checkbox" id="wholesaleToggle2" value="wholesale">
                         <span>Wholesale</span>
                     </label>
+                    @endif
+                    @if ($posShow['transfer'] ?? salesSettingEnabled(\App\Models\Setting::first(), 'transfer', true))
                     <label class="pos-toolbar-chip" for="transferToggle2">
                         <input class="transferToggle" type="checkbox" id="transferToggle2"
                             value="transfer" {{ $isTransferMode ? 'checked' : '' }}>
                         <span>Transfer</span>
                     </label>
+                    @endif
                 </div>
                 <div class="pos-toolbar-divider" aria-hidden="true"></div>
                 <div class="pos-toolbar-group pos-toolbar-gst">

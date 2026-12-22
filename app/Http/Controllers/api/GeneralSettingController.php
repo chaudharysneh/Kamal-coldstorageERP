@@ -618,6 +618,9 @@ class GeneralSettingController extends Controller
         $validator = Validator::make($request->all(), [
             'advance_receipt'   => 'nullable|boolean',
             'rental'            => 'nullable|boolean',
+            'quotation'         => 'nullable|boolean',
+            'wholesale'         => 'nullable|boolean',
+            'transfer'          => 'nullable|boolean',
             'rental_billing_mode' => 'sometimes|required|in:utilised,full',
             'financial_year'    => 'nullable|boolean',
             'tds_apply'         => 'nullable|boolean',
@@ -668,6 +671,9 @@ class GeneralSettingController extends Controller
             $settings->show_order_type = (int) $request->show_order_type;
         }
         foreach ([
+            'quotation',
+            'wholesale',
+            'transfer',
             'show_shipping',
             'show_additional_discount',
             'show_other_charges',
@@ -694,7 +700,7 @@ class GeneralSettingController extends Controller
         }
         if ($request->has('payment_methods')) {
             $settings->payment_methods = $request->payment_methods;
-        } elseif ($request->hasAny(['advance_receipt', 'rental', 'financial_year', 'tds_apply', 'show_assign_staff', 'show_order_type'])) {
+        } elseif ($request->hasAny(['advance_receipt', 'rental', 'quotation', 'wholesale', 'transfer', 'financial_year', 'tds_apply', 'show_assign_staff', 'show_order_type'])) {
             $settings->payment_methods = [];
         }
 

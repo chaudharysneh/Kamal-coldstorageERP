@@ -2112,6 +2112,12 @@ class SalesController extends Controller
             'labour' => shouldShowSalesUi($setting, 'show_labour', $hasLabourItems, true),
             'exchange' => shouldShowSalesUi($setting, 'show_exchange', orderHasSalesExchange($sourceOrder), true),
             'remarks' => shouldShowSalesUi($setting, 'show_remarks', $sourceOrder && filled($sourceOrder->remarks), true),
+            'quotation' => shouldShowSalesUi(
+                $setting,
+                'quotation',
+                $isEditingExisting && ($sourceOrder->quotation_status ?? '') === 'quotation',
+                true
+            ),
             'advance_receipt' => shouldShowSalesUi(
                 $setting,
                 'advance_receipt',
@@ -2126,6 +2132,13 @@ class SalesController extends Controller
                     || ($sourceOrder->rental_status ?? '') === 'rental'
                 ),
                 false
+            ),
+            'wholesale' => shouldShowSalesUi($setting, 'wholesale', false, true),
+            'transfer' => shouldShowSalesUi(
+                $setting,
+                'transfer',
+                $isEditingExisting && ($sourceOrder->quotation_status ?? '') === 'transfer',
+                true
             ),
             'tds' => shouldShowSalesUi(
                 $setting,

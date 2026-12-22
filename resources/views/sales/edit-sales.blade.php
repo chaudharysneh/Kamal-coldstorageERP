@@ -787,11 +787,13 @@
             @endphp
             @if ($role == 'admin' || $role == 'staff' || $role == 'sub-admin')
                 <div class="d-flex align-items-center gap-3 ms-3">
+                    @if(salesSettingEnabled(\App\Models\Setting::first(), 'quotation', true) || ($sales->quotation_status ?? 'sales') === 'quotation')
                     <div class="form-check mb-0">
                         <input class="form-check-input me-2 quotationToggle" type="checkbox" id="quotationToggle" value="quotation"
                             {{ ($sales->quotation_status ?? 'sales') === 'quotation' ? 'checked' : '' }}>
                         <label class="form-check-label" for="quotationToggle">Quotation</label>
                     </div>
+                    @endif
                     @if(optional(\App\Models\Setting::first())->advance_receipt)
                     <div class="form-check mb-0">
                         <input class="form-check-input me-2 advanceReceiptToggle" type="checkbox" id="advanceReceiptToggle" value="advance_receipt"
@@ -810,10 +812,12 @@
                     </label>
                     @endif
 
+                    @if(salesSettingEnabled(\App\Models\Setting::first(), 'wholesale', true))
                     <label class="custom-radio-label wholesale-toggle-label" style="margin-right: 1rem; color:#1b2850; font-weight:600;">
                         <input type="checkbox" class="wholesaleToggle" style="accent-color: #ff9f43;" />
                         Wholesale
                     </label>
+                    @endif
 
                     <label class="custom-radio-label" style="margin-right: 1rem;">
                         <input type="radio" name="gst_option" id="without_gst" value="without_gst" {{ ($sales->gst_option ?? 'without_gst') === 'without_gst' ? 'checked' : '' }} />

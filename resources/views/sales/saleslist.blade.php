@@ -2041,15 +2041,24 @@
                             <div class="mb-1 custom-select2">
                                 @php
                                     $openRentalRecords = request()->query('status') === 'rental';
+                                    $salesListSetting = \App\Models\Setting::first();
                                 @endphp
                                 <select id="filter-status" class="form-control form-control-sm filter-select2"
                                     data-placeholder="All Statuses">
                                     <option value="all">All Statuses</option>
                                     <option value="sales" @selected(!$openRentalRecords)>Sales</option>
-                                    <option value="quotation">Quotation</option>
-                                    <option value="rental" @selected($openRentalRecords)>Rental</option>
-                                    <option value="advance_receipt">Advance Receipt</option>
-                                    <option value="transfer">Transfer</option>
+                                    @if (salesSettingEnabled($salesListSetting, 'quotation', true))
+                                        <option value="quotation">Quotation</option>
+                                    @endif
+                                    @if (salesSettingEnabled($salesListSetting, 'rental', false))
+                                        <option value="rental" @selected($openRentalRecords)>Rental</option>
+                                    @endif
+                                    @if (salesSettingEnabled($salesListSetting, 'advance_receipt', false))
+                                        <option value="advance_receipt">Advance Receipt</option>
+                                    @endif
+                                    @if (salesSettingEnabled($salesListSetting, 'transfer', true))
+                                        <option value="transfer">Transfer</option>
+                                    @endif
                                 </select>
                             </div>
                         </div>
@@ -2072,13 +2081,21 @@
 
                 <div class="sl-status-tabs" id="slStatusTabs" role="tablist" aria-label="Order type">
                     <button type="button" class="sl-status-tab{{ $openRentalRecords ? '' : ' active' }}" data-status="sales">Sales</button>
-                    <button type="button" class="sl-status-tab" data-status="transfer">Transfer</button>
-                    <button type="button" class="sl-status-tab" data-status="quotation">Quotation</button>
-                    <button type="button" class="sl-status-tab{{ $openRentalRecords ? ' active' : '' }}" data-status="rental">Rental</button>
-                    @if(app('hasPermission')(2, 'edit'))
-                        <a class="storage-launch" href="{{ route('storage.scan') }}" data-storage-open><i class="fas fa-qrcode"></i> Scan QR / Outward</a>
+                    @if (salesSettingEnabled($salesListSetting, 'transfer', true))
+                        <button type="button" class="sl-status-tab" data-status="transfer">Transfer</button>
                     @endif
-                    <button type="button" class="sl-status-tab" data-status="advance_receipt">Advance Receipt</button>
+                    @if (salesSettingEnabled($salesListSetting, 'quotation', true))
+                        <button type="button" class="sl-status-tab" data-status="quotation">Quotation</button>
+                    @endif
+                    @if (salesSettingEnabled($salesListSetting, 'rental', false))
+                        <button type="button" class="sl-status-tab{{ $openRentalRecords ? ' active' : '' }}" data-status="rental">Rental</button>
+                        @if(app('hasPermission')(2, 'edit'))
+                            <a class="storage-launch" href="{{ route('storage.scan') }}" data-storage-open><i class="fas fa-qrcode"></i> Scan QR / Outward</a>
+                        @endif
+                    @endif
+                    @if (salesSettingEnabled($salesListSetting, 'advance_receipt', false))
+                        <button type="button" class="sl-status-tab" data-status="advance_receipt">Advance Receipt</button>
+                    @endif
                     <button type="button" class="sl-status-tab" data-status="all">All</button>
                 </div>
 
@@ -4663,7 +4680,7 @@
             @endif
 
             @if (app('hasPermission')(2, 'edit'))
-                if (parseFloat(order.total_return || 0) === 0 && !(order.quotation_status === 'rental' && (order.return_status === 'partially_returned' || order.return_status === 'fully_returned'))) {
+                if (order.quotation_status === 'rental' || order.rental_status === 'rental' || parseFloat(order.total_return || 0) === 0) {
                     menuItems += `<a class="dropdown-item" href="/edit-sales/${order.id}">
                         <i class="fas fa-edit"></i><span>Edit</span>
                     </a>`;
@@ -5278,7 +5295,7 @@
 
                 // if (!order.has_payment || order.has_payment === 0) {
                 @if (app('hasPermission')(2, 'edit'))
-                    if (parseFloat(order.total_return || 0) === 0 && !(order.quotation_status === 'rental' && (order.return_status === 'partially_returned' || order.return_status === 'fully_returned'))) {
+                    if (order.quotation_status === 'rental' || order.rental_status === 'rental' || parseFloat(order.total_return || 0) === 0) {
                         actionBtns += `<a class="btn btn-sm btn-warning" href="/edit-sales/${order.id}">
                                 <i class="fas fa-edit"></i> Edit
                             </a>`;
@@ -5457,7 +5474,7 @@
             // Edit icon button
             // if (!order.has_payment || order.has_payment === 0) {
             @if (app('hasPermission')(2, 'edit'))
-                if (parseFloat(order.total_return || 0) === 0 && !(order.quotation_status === 'rental' && (order.return_status === 'partially_returned' || order.return_status === 'fully_returned'))) {
+                if (order.quotation_status === 'rental' || order.rental_status === 'rental' || parseFloat(order.total_return || 0) === 0) {
                     actionBtns += `<a class="btn-icon-mobile btn-edit" href="/edit-sales/${order.id}" title="Edit">
                             <i class="fas fa-edit"></i>
                         </a>`;
@@ -7134,7 +7151,7 @@ $('#paymentHistoryList').html(historyHtml);
                                 @endif
                                 // if (!order.has_payment || order.has_payment === 0) {
                                 @if (app('hasPermission')(2, 'edit'))
-                                    if (parseFloat(order.total_return || 0) === 0 && !(order.quotation_status === 'rental' && (order.return_status === 'partially_returned' || order.return_status === 'fully_returned'))) {
+                                    if (order.quotation_status === 'rental' || order.rental_status === 'rental' || parseFloat(order.total_return || 0) === 0) {
                                         actionBtns += `
                                             <a class="me-3" href="/edit-sales/${order.id}">
                                                 <svg width="16" height="20" viewBox="0 0 16 20" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -7756,7 +7773,7 @@ $('#paymentHistoryList').html(historyHtml);
                 @endif
                 // if (!order.has_payment || order.has_payment === 0) {
                 @if (app('hasPermission')(2, 'edit'))
-                    if (parseFloat(order.total_return || 0) === 0 && !(order.quotation_status === 'rental' && (order.return_status === 'partially_returned' || order.return_status === 'fully_returned'))) {
+                    if (order.quotation_status === 'rental' || order.rental_status === 'rental' || parseFloat(order.total_return || 0) === 0) {
                         actionBtns += `
                                             <a class="me-3" href="/edit-sales/${order.id}">
                                                 <svg width="16" height="20" viewBox="0 0 16 20" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -7976,7 +7993,7 @@ $('#paymentHistoryList').html(historyHtml);
                 @endif
                 // if (!order.has_payment || order.has_payment === 0) {
                 @if (app('hasPermission')(2, 'edit'))
-                    if (parseFloat(order.total_return || 0) === 0 && !(order.quotation_status === 'rental' && (order.return_status === 'partially_returned' || order.return_status === 'fully_returned'))) {
+                    if (order.quotation_status === 'rental' || order.rental_status === 'rental' || parseFloat(order.total_return || 0) === 0) {
                         actionBtns += `
                                             <a class="me-3" href="/edit-sales/${order.id}">
                                                 <svg width="16" height="20" viewBox="0 0 16 20" fill="none" xmlns="http://www.w3.org/2000/svg">

@@ -1724,12 +1724,14 @@
                                 New Sales
                             </a>
                         </li>
+                        @if(salesSettingEnabled(\App\Models\Setting::first(), 'quotation', true))
                         <li>
                             <a class="dropdown-item d-flex align-items-center py-2" href="{{ route('sales.add', ['sale_type' => 'quotation']) }}" style="font-size: 14px; font-weight: 500;">
                                 <i class="fa fa-file-alt text-success me-2" style="font-size: 16px; width: 20px; text-align: center;"></i>
                                 New Quotation
                             </a>
                         </li>
+                        @endif
                         @if(optional(\App\Models\Setting::first())->advance_receipt)
                         <li>
                             <a class="dropdown-item d-flex align-items-center py-2" href="{{ route('sales.add', ['sale_type' => 'advance_receipt']) }}" style="font-size: 14px; font-weight: 500;">

@@ -571,7 +571,26 @@ class SalesController extends Controller
             default            => 'Sale Details',
         };
 
+        $originalInvoice = $sales->storage_reference ? $sales : null;
+        $extraInvoices = collect();
+        if ($sales->storage_outward_id) {
+            $originalInvoice = Order::where('branch_id', $sales->branch_id)
+                ->where('isDeleted', 0)->whereNotNull('storage_reference')
+                ->whereIn('id', DB::table('rental_returns')->select('order_id')
+                    ->where('id', $sales->storage_outward_id)->where('branch_id', $sales->branch_id))
+                ->first();
+        }
+        if ($originalInvoice) {
+            $extraInvoices = Order::join('rental_returns as movement', 'movement.id', '=', 'orders.storage_outward_id')
+                ->where('movement.order_id', $originalInvoice->id)
+                ->where('orders.branch_id', $sales->branch_id)->where('orders.isDeleted', 0)
+                ->orderByDesc('orders.id')
+                ->get(['orders.id', 'orders.order_number', 'orders.total_amount', 'movement.outward_at']);
+        }
+
         return view('sales.sales-details', compact(
+            'originalInvoice',
+            'extraInvoices',
             'view_id',
             'sales',
             'totalAmount',

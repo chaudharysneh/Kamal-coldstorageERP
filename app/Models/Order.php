@@ -13,6 +13,7 @@ class Order extends Model
     protected $table = 'orders';
     protected $fillable = [
         'storage_reference',
+        'storage_outward_id',
         'order_number',
         'import_sn',
         'import_party_name',

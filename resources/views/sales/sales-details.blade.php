@@ -516,7 +516,7 @@
                 </a>
                 @endif --}}
 
-                @if (app('hasPermission')(2, 'edit') && !$hasReturnStarted)
+                @if (app('hasPermission')(2, 'edit') && !$hasReturnStarted && !$sales->storage_outward_id)
                     <a href="{{ route('sales.edit', $view_id) }}" class="btn btn-primary">
                         <i class="fa fa-edit me-1"></i> Edit
                     </a>
@@ -551,6 +551,33 @@
             </div>
         </div>
 
+        @if (!empty($originalInvoice) && app('hasPermission')(2, 'view'))
+            <div class="card mb-3 d-print-none">
+                <div class="card-body py-3">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <a class="btn btn-primary" target="_blank" rel="noopener"
+                           href="{{ route('sales.invoice.pdf', $originalInvoice->id) }}">
+                            <i class="fas fa-file-pdf me-1" aria-hidden="true"></i> Original Invoice PDF
+                        </a>
+                        <strong>{{ $originalInvoice->order_number }}</strong>
+                        <span>{{ $currencySymbol }}{{ number_format($originalInvoice->total_amount, 2) }}</span>
+                    </div>
+                    @if ($extraInvoices->isNotEmpty())
+                        <details class="mt-3 border-top pt-2">
+                            <summary class="fw-semibold" style="cursor:pointer">Extra rent invoices ({{ $extraInvoices->count() }})</summary>
+                            @foreach ($extraInvoices as $invoice)
+                                <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
+                                    <a class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener"
+                                       href="{{ route('sales.invoice.pdf', $invoice->id) }}">{{ $invoice->order_number }} PDF</a>
+                                    <span>{{ \Carbon\Carbon::parse($invoice->outward_at)->format('d M Y, h:i A') }}</span>
+                                    <strong>{{ $currencySymbol }}{{ number_format($invoice->total_amount, 2) }}</strong>
+                                </div>
+                            @endforeach
+                        </details>
+                    @endif
+                </div>
+            </div>
+        @endif
         <div class="card">
             <div class="card-body">
                 <input type="hidden" name="selse_id" id="selse_id" value="{{ $view_id }}">

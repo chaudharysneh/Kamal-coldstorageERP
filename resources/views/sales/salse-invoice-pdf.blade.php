@@ -548,6 +548,9 @@
                                 {{ $sales->order_number ?? '-' }}
                             </td>
                         </tr>
+                        @if($sales->storage_outward_id)
+                            <tr><td colspan="2" style="padding: 4px 0;">{{ $sales->remarks }}</td></tr>
+                        @endif
 
                         {{-- Date --}}
                         <tr>

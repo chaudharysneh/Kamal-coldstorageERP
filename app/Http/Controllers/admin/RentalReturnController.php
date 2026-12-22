@@ -157,7 +157,7 @@ class RentalReturnController extends Controller
     {        [, $userId, $role, $branchId] = $this->getBranchContext();
 
         // Get rental orders
-        $invoiceQuery = Order::whereNull('storage_reference')->where('isDeleted', 0)
+        $invoiceQuery = Order::whereNull('storage_reference')->whereNull('storage_outward_id')->where('isDeleted', 0)
             ->where('quotation_status', 'rental');
 
         if ($role !== 'admin') {
@@ -324,7 +324,7 @@ class RentalReturnController extends Controller
             DB::beginTransaction();
 
             $order = Order::lockForUpdate()->findOrFail($request->order_id);
-            if ($order->storage_reference) {
+            if ($order->storage_reference || $order->storage_outward_id) {
                 DB::rollBack();
                 return response()->json(['status' => false, 'message' => 'Use Scan QR / Outward from All Sales & Bills for this storage order.'], 422);
             }

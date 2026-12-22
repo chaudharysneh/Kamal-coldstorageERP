@@ -55,6 +55,18 @@ main{display:none}body{background:white;color:black}#labels{display:block}
 .label img{width:26mm;height:26mm;padding:3mm;flex:none}
 .label span{margin:.5mm 0}
 }
+#review{width:min(420px,94vw);max-height:92dvh;padding:0;border:0;border-radius:14px;color:#192743;box-shadow:0 18px 60px #10193640}
+#review::backdrop{background:#10193680}
+#review h2{background:#192743;color:white;border-left:5px solid #ffac54;padding:15px 20px;font-size:18px;margin:0}
+#review form{display:block;padding:18px 20px}
+#review dl{margin:0 0 12px}
+#review dl div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #e5eaf0}
+#review dt{color:#53647a;flex-shrink:0}
+#review dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}
+#review .charge{background:#fff3df;padding:12px;border-radius:8px;margin-top:10px;color:#914500}
+#review .charge dt{color:inherit}
+#review .row{justify-content:flex-end;margin-top:18px}
+#review p{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -66,7 +78,8 @@ main{display:none}body{background:white;color:black}#labels{display:block}
 </div>
 <div class="row">
 <a class="btn primary sales-back" href="{{ route('sales.list') }}"><span aria-hidden="true">&larr;</span> All Sales &amp; Bills</a>
-@isset($order)<button id="printAll" class="accent">Print QR labels</button>@endisset
+@isset($order)<a class="btn" target="_blank" rel="noopener" href="{{ route('sales.invoice.pdf', $order->id) }}">Original invoice PDF</a>
+<button id="printAll"  class="accent">Print QR labels</button>@endisset
 </div>
 </header>
 @if(app('hasPermission')(2, 'edit'))
@@ -96,13 +109,19 @@ main{display:none}body{background:white;color:black}#labels{display:block}
 <div class="metrics"><div>Inward<b>{{ $batch['total'] }}</b></div><div>Outward<b>{{ $batch['total'] - $left }}</b></div><div>Remaining<b>{{ $left }}</b></div></div>
 @if($left && app('hasPermission')(2, 'edit'))
 <div class="controls"><label>Outward qty <input class="qty" type="number" min="0" max="{{ $left }}" step="1" value="0"></label>
-<button class="clear">Clear</button><button class="confirm primary">Confirm Outward</button><span class="after"></span></div>
+<button class="clear">Clear</button>
+<label>Outward date &amp; time (IST) <input class="outward-at" type="datetime-local" required value="{{ now('Asia/Kolkata')->format('Y-m-d\TH:i') }}"></label>
+<button class="confirm primary">Confirm Outward</button><span class="after"></span></div>
 @endif
 <details open @if($loop->first) id="history" @endif><summary>View History</summary>
-<table><thead><tr><th>Date &amp; time</th><th>Movement</th><th>Qty</th><th>Balance</th><th>Staff</th></tr></thead><tbody>
-<tr><td>{{ $order->created_at->format('d M Y, h:i A') }}</td><td>Inward</td><td>+{{ $batch['total'] }}</td><td>{{ $batch['total'] }}</td><td>{{ $order->creator->name ?? 'Staff #'.$order->created_by }}</td></tr>
-@foreach($batch['history'] as [$at, $qty, $balance, $staff])
-<tr><td>{{ $at->format('d M Y, h:i A') }}</td><td>Outward</td><td>-{{ $qty }}</td><td>{{ $balance }}</td><td>{{ $staff }}</td></tr>
+<table><thead><tr><th>Date &amp; time</th><th>Movement</th><th>Qty</th><th>Balance</th><th>Staff</th><th>Extra rent</th></tr></thead><tbody>
+<tr><td>{{ $order->created_at->format('d M Y, h:i A') }}</td><td>Inward</td><td>+{{ $batch['total'] }}</td><td>{{ $batch['total'] }}</td><td>{{ $order->creator->name ?? 'Staff #'.$order->created_by }}</td><td>&mdash;</td></tr>
+@foreach($batch['history'] as [$at, $qty, $balance, $staff, $invoice])
+<tr><td>{{ $at->format('d M Y, h:i A') }}</td><td>Outward</td><td>-{{ $qty }}</td><td>{{ $balance }}</td><td>{{ $staff }}</td><td>
+@if($invoice)
+<a target="_blank" rel="noopener" href="{{ route('sales.invoice.pdf', $invoice->id) }}">{{ $invoice->order_number }} &middot; &#8377;{{ number_format($invoice->total_amount, 2) }} PDF</a>
+@else &mdash; @endif
+</td></tr>
 @endforeach
 </tbody></table></details>
 <template><div class="label">
@@ -115,7 +134,50 @@ main{display:none}body{background:white;color:black}#labels{display:block}
 </section>
 @endforeach
 </main><div id="labels"></div>
+<dialog id="review" aria-labelledby="review-title" aria-describedby="review-note">
+    <h2 id="review-title"></h2>
+    <form method="dialog">
+        <dl></dl>
+        <p class="muted" id="review-note"></p>
+        <label hidden>First label <input type="number" min="1" step="1"></label>
+        <div class="row">
+            <button value="cancel" formnovalidate autofocus>Cancel</button>
+            <button value="accept" class="primary"></button>
+        </div>
+    </form>
+</dialog>
 <script>
+function showReview(title, note, action, fields = [], maxLabel = 0) {
+    const dialog = document.querySelector('#review');
+    if (dialog.open) return Promise.resolve(false);
+    dialog.querySelector('h2').textContent = title;
+    dialog.querySelector('p').textContent = note;
+    const list = dialog.querySelector('dl');
+    list.replaceChildren();
+    for (const [label, value, style] of fields) {
+        const row = document.createElement('div');
+        row.className = style || '';
+        const key = document.createElement('dt'), detail = document.createElement('dd');
+        key.textContent = label;
+        detail.textContent = value;
+        row.append(key, detail);
+        list.append(row);
+    }
+    const input = dialog.querySelector('input');
+    input.parentElement.hidden = input.disabled = !maxLabel;
+    input.required = !!maxLabel;
+    input.max = maxLabel;
+    input.value = 1;
+    dialog.querySelector('[value="cancel"]').hidden = !action;
+    dialog.querySelector('[value="accept"]').textContent = action || 'Close';
+    dialog.returnValue = 'cancel';
+    return new Promise(resolve => {
+        dialog.addEventListener('close', () => resolve(dialog.returnValue === 'accept'
+            ? (maxLabel ? input.valueAsNumber : true) : false), {once:true});
+        dialog.showModal();
+        if (maxLabel) input.focus();
+    });
+}
 let batches = [...document.querySelectorAll('.batch')];
 const scan = document.querySelector('#scan'), message = document.querySelector('#message');
 const reader = document.querySelector('#reader'), start = document.querySelector('#start');
@@ -203,10 +265,10 @@ async function printRows(rows) {
     // Keep large print jobs within the browser's memory limits.
     let first=1, last=total;
     if (total>504) {
-        first=Number(prompt('First label to print (1 to '+total+'). Up to 504 labels per print job.', '1'));
+        first=await showReview('Print QR labels','Choose a starting label from 1 to '+total+'. Up to 504 labels per print job.', 'Continue', [], total);
         if (!Number.isInteger(first) || first<1 || first>total) return;
         last=Math.min(total,first+503);
-        if (!confirm('Print labels '+first+' to '+last+' of '+total+'?')) return;
+        if (!await showReview('Print QR labels','Print labels '+first+' to '+last+' of '+total+'?', 'Print')) return;
     }
     labels.replaceChildren();
     let n=0, sheet, offset=0;
@@ -227,7 +289,7 @@ async function printRows(rows) {
         window.print();
     } catch {
         labels.replaceChildren();
-        alert('QR images could not load. Please retry.');
+        await showReview('Unable to print', 'QR images could not load. Please retry.');
     }
 }
 function bindOrder() {
@@ -244,18 +306,35 @@ for (const row of batches) {
         if (batches.some(b=>b!==row && Number(b.querySelector('.qty')?.value)>0)) return notice('Clear other product counts before confirming.');
         const count=Number(qty.value), name=row.querySelector('h2').textContent;
         const customer = document.querySelector('h1').textContent;
-        if(!confirm(customer+'\nRelease '+count+' '+name+'?\nRemaining: '+(row.dataset.left-count))) return;
+        const date = row.querySelector('.outward-at');
+        if (!date.reportValidity()) return;
+        const payload = {code:row.dataset.code, product:row.dataset.product, quantity:count,
+            remaining:row.dataset.left, outward_at:date.value};
+        const send = async fields => {
+            const response = await fetch(orderPath, {method:'POST', headers:{
+                'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':@json(csrf_token())
+            }, body:JSON.stringify({...payload, ...fields})});
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Outward failed.');
+            return data;
+        };
         busy=true;
         try {
-            const response=await fetch(orderPath,{method:'POST',headers:{
-                'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':@json(csrf_token())
-            },body:JSON.stringify({code:row.dataset.code,product:row.dataset.product,quantity:count,remaining:row.dataset.left})});
-            const data=await response.json();
-            if (!response.ok) throw new Error(data.message || 'Outward failed.');
+            const quote = await send({preview:true});
+            const amount = Number(quote.total).toLocaleString('en-IN', {style:'currency', currency:'INR'});
+            const note = quote.total > 0 ? 'A separate pending invoice will be created.' : 'No additional invoice.';
+            const [day, time] = payload.outward_at.split('T');
+            if (!await showReview('Review outward', note, 'Confirm Outward', [
+                ['Customer', customer], ['Product', name], ['Outward qty', count],
+                ['Date & time', day.split('-').reverse().join('/')+' '+time+' IST'],
+                ['Remaining', payload.remaining-count], ['Extra rent', amount, 'charge']
+            ])) return;
+            await send({preview:false, confirmed_total:quote.total});
             if (window.parent !== window) window.parent.postMessage('storage-outward-saved', location.origin);
             history.replaceState(null,'',orderPath+'#'+row.id);
             location.reload();
-        } catch(error){alert(error.message+' Check history before retrying.');busy=false}
+        } catch(error){await showReview('Outward not confirmed', error.message+' Check history before retrying.');}
+        finally { busy=false; }
     };
 }
 }

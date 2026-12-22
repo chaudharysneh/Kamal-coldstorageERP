@@ -2696,6 +2696,10 @@ class SalesController extends Controller
 
             if ($request->has('convert_order_id') && $request->convert_order_id) {
                 $order = Order::lockForUpdate()->find($request->convert_order_id);
+                if ($order?->storage_outward_id) {
+                    DB::rollBack();
+                    return response()->json(['status' => false, 'message' => 'Outward invoices cannot be edited.'], 422);
+                }
                 if ($order?->storage_reference) {
                     if (!$isRental || $order->return_status !== 'pending' || (int) $order->user_id !== (int) $customer_id) {
                         DB::rollBack();
@@ -4186,7 +4190,7 @@ class SalesController extends Controller
     {
         $order = Order::lockForUpdate()->find($id);
 
-        if ($order?->storage_reference && $order->return_status !== 'pending') {
+        if ($order?->storage_outward_id || ($order?->storage_reference && $order->return_status !== 'pending')) {
             return response()->json(['status' => false, 'error' => 'Cannot delete storage history.'], 422);
         }
         // If order not found, return error
@@ -4676,7 +4680,7 @@ public function update_sale(Request $request)
         DB::beginTransaction();
 
         $order = Order::lockForUpdate()->findOrFail($request->update_id);
-        if ($order->storage_reference && (!$request->boolean('is_rental') || $order->return_status !== 'pending'
+        if ($order->storage_outward_id || $order->storage_reference && (!$request->boolean('is_rental') || $order->return_status !== 'pending'
             || (int) $order->user_id !== (int) $request->customer_id)) {
             DB::rollBack();
             return response()->json(['status' => false, 'message' => 'Cannot change storage customer, type or an order with outward history.'], 422);

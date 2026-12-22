@@ -16,6 +16,7 @@ class RentalReturn extends Model
         'branch_id',
         'returned_by',
         'return_date',
+        'outward_at',
         'total_late_fee',
         'total_damage_charge',
         'final_settlement_amount',

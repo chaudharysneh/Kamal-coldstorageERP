@@ -7,6 +7,8 @@ use App\Models\Order;
 use App\Models\RentalReturn;
 use App\Models\User;
 use App\Services\StaffPermission;
+use App\Services\StorageOutwardBilling;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Milon\Barcode\DNS2D;
@@ -41,6 +43,8 @@ class StorageOutwardController extends Controller
         $order = $this->findOrder($request, $id);
         $order->load(['user', 'creator', 'orderItems.product']);
         $returns = RentalReturn::with('items')->where('order_id', $id)->orderBy('id')->get();
+        $invoices = Order::whereIn('storage_outward_id', $returns->pluck('id'))
+            ->where('branch_id', $order->branch_id)->get()->keyBy('storage_outward_id');
         $staff = User::whereIn('id', $returns->pluck('returned_by'))->pluck('name', 'id');
         $batches = [];
         foreach ($order->orderItems->groupBy('product_id') as $product => $lines) {
@@ -52,7 +56,9 @@ class StorageOutwardController extends Controller
                 $qty = (int) $return->items->where('product_id', $product)->sum('qty_returned');
                 if (!$qty) continue;
                 $remaining -= $qty;
-                $history[] = [$return->created_at, $qty, $remaining, $staff[$return->returned_by] ?? 'Staff #'.$return->returned_by];
+                $at = $return->outward_at ? Carbon::parse($return->outward_at, 'Asia/Kolkata') : $return->created_at;
+                $history[] = [$at, $qty, $remaining, $staff[$return->returned_by] ?? 'Staff #'.$return->returned_by,
+                    $invoices->get($return->id)];
             }
             $batches[] = [
                 'id' => $product, 'code' => $code, 'total' => $total, 'remaining' => $remaining,
@@ -71,6 +77,9 @@ class StorageOutwardController extends Controller
     {
         abort_unless(StaffPermission::check(2, 'edit', $request->user()), 403);
         $data = $request->validate([
+            'outward_at' => 'required|date_format:Y-m-d\TH:i',
+            'preview' => 'required|boolean',
+            'confirmed_total' => 'required_if:preview,false|numeric|min:0',
             'product' => 'required|integer|min:1', 'quantity' => 'required|integer|min:1|max:2147483647',
             'remaining' => 'required|integer|min:1', 'code' => 'required|string|max:120',
         ]);
@@ -87,24 +96,42 @@ class StorageOutwardController extends Controller
             $qty = (int) $data['quantity'];
             abort_if($qty > $remaining, 422, 'Quantity exceeds the remaining stock.');
 
+            $at = Carbon::createFromFormat('!Y-m-d\TH:i', $data['outward_at'], 'Asia/Kolkata');
+            $mode = DB::table('settings')->where('branch_id', $order->branch_id)->value('rental_billing_mode') ?? 'utilised';
             $complete = $lines->sum($balance) === $qty;
-            $return = RentalReturn::create([
-                'order_id' => $order->id, 'branch_id' => $order->branch_id,
-                'returned_by' => $request->user()->id, 'return_date' => now('Asia/Kolkata')->toDateString(),
-                'remarks' => 'Cold storage outward', 'is_full_return' => $complete,
-            ]);
-            // A product may occupy more than one rate or variant line on the same bill.
+            $allocations = $charges = [];
             foreach ($batch as $line) {
                 $take = min($qty, $balance($line));
                 if ($take <= 0) continue;
+                $allocations[] = [$line, $take];
+                $charge = StorageOutwardBilling::charge($line, $take, $at, $mode);
+                if ($charge) $charges[] = $charge;
+                $qty -= $take;
+                if (!$qty) break;
+            }
+            $total = round(array_sum(array_column($charges, 'total_amount')), 2);
+            if ($request->boolean('preview')) {
+                return response()->json(['total' => $total]);
+            }
+            abort_if(!isset($data['confirmed_total']) || (float) $data['confirmed_total'] !== $total,
+                409, 'Extra rent changed. Please review and confirm again.');
+            $return = RentalReturn::create([
+                'order_id' => $order->id, 'branch_id' => $order->branch_id,
+                'returned_by' => $request->user()->id, 'return_date' => $at->toDateString(),
+                'outward_at' => $at->toDateTimeString(),
+                'remarks' => 'Cold storage outward', 'is_full_return' => $complete,
+            ]);
+            // A product may occupy more than one rate or variant line on the same bill.
+            foreach ($allocations as [$line, $take]) {
                 $return->items()->create([
                     'order_item_id' => $line->id, 'product_id' => $line->product_id,
                     'variant_id' => $line->product_variant_id, 'qty_returned' => $take, 'condition' => 'good',
                 ]);
                 $line->rental_quantity = (int) $line->rental_quantity + $take;
                 $line->save();
-                $qty -= $take;
-                if (!$qty) break;
+            }
+            if ($total > 0) {
+                StorageOutwardBilling::invoice($order, $return, $charges, $total);
             }
             $order->return_status = $complete ? 'fully_returned' : 'partially_returned';
             $order->save();

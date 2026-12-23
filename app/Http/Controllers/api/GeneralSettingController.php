@@ -363,6 +363,9 @@ class GeneralSettingController extends Controller
             'show_erp_recent_products'   => 'nullable|boolean',
             'show_erp_products_delivery' => 'nullable|boolean',
             'show_erp_recent_rentals'    => 'nullable|boolean',
+            'show_erp_outstanding_ledgers' => 'nullable|boolean',
+            'show_erp_daily_sales_profit' => 'nullable|boolean',
+            'show_erp_low_stock_products' => 'nullable|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -489,6 +492,15 @@ class GeneralSettingController extends Controller
         }
         if ($request->has('show_erp_recent_rentals')) {
             $settings->show_erp_recent_rentals = (int) $request->show_erp_recent_rentals;
+        }
+        if ($request->has('show_erp_outstanding_ledgers')) {
+            $settings->show_erp_outstanding_ledgers = (int) $request->show_erp_outstanding_ledgers;
+        }
+        if ($request->has('show_erp_daily_sales_profit')) {
+            $settings->show_erp_daily_sales_profit = (int) $request->show_erp_daily_sales_profit;
+        }
+        if ($request->has('show_erp_low_stock_products')) {
+            $settings->show_erp_low_stock_products = (int) $request->show_erp_low_stock_products;
         }
         
         $settings->save();

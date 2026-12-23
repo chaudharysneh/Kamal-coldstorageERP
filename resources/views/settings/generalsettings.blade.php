@@ -542,7 +542,7 @@
                             📊 Dashboard
                         </button>
                     </li>
-                    <li class="nav-item" role="presentation">
+                    {{-- <li class="nav-item" role="presentation">
                         <button class="nav-link" id="eway-tab" data-bs-toggle="tab" data-bs-target="#eway-settings"
                             type="button" role="tab" aria-controls="eway-settings" aria-selected="false">
                             🚚 E-Way Bill Settings
@@ -553,7 +553,7 @@
                             type="button" role="tab" aria-controls="einvoice-settings" aria-selected="false">
                             🧾 E-Invoice Settings
                         </button>
-                    </li>
+                    </li> --}}
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="sales-tab" data-bs-toggle="tab" data-bs-target="#sales-settings"
                             type="button" role="tab" aria-controls="sales-settings" aria-selected="false">
@@ -777,7 +777,7 @@
                                         in.</small>
                                 </div>
                             </div>
-                            <div class="col-lg-3 col-sm-6 col-6">
+                            {{-- <div class="col-lg-3 col-sm-6 col-6">
                                 <div class="form-group">
                                     <label>Meeting / Follow-up reminder (hours before)</label>
                                     <input type="number" id="appointment_reminder_hours_before"
@@ -785,7 +785,7 @@
                                         placeholder="e.g. 3" min="1">
                                     <small class="text-muted">IST. Default 3.</small>
                                 </div>
-                            </div>
+                            </div> --}}
                             <div class="col-lg-3 col-sm-6 col-6">
                                 <div class="form-group">
                                     <label>Variant Product</label>
@@ -1413,6 +1413,36 @@
                                 <div class="form-group">
                                     <label>Recent Rental Table</label>
                                     <select id="show_erp_recent_rentals" name="show_erp_recent_rentals"
+                                        class="form-select">
+                                        <option value="1">Enable</option>
+                                        <option value="0">Disable</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-lg-2 col-sm-6 col-6">
+                                <div class="form-group">
+                                    <label>Outstanding Ledgers</label>
+                                    <select id="show_erp_outstanding_ledgers" name="show_erp_outstanding_ledgers"
+                                        class="form-select">
+                                        <option value="1">Enable</option>
+                                        <option value="0">Disable</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-lg-2 col-sm-6 col-6">
+                                <div class="form-group">
+                                    <label>Daily Sales &amp; Profit Details</label>
+                                    <select id="show_erp_daily_sales_profit" name="show_erp_daily_sales_profit"
+                                        class="form-select">
+                                        <option value="1">Enable</option>
+                                        <option value="0">Disable</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-lg-2 col-sm-6 col-6">
+                                <div class="form-group">
+                                    <label>Low Stock Products Table</label>
+                                    <select id="show_erp_low_stock_products" name="show_erp_low_stock_products"
                                         class="form-select">
                                         <option value="1">Enable</option>
                                         <option value="0">Disable</option>
@@ -2589,6 +2619,24 @@
                             '1' :
                             String(Number(settings.show_erp_recent_rentals))
                         );
+                        $("#show_erp_outstanding_ledgers").val(
+                            settings.show_erp_outstanding_ledgers === null || settings
+                            .show_erp_outstanding_ledgers === undefined ?
+                            '1' :
+                            String(Number(settings.show_erp_outstanding_ledgers))
+                        );
+                        $("#show_erp_daily_sales_profit").val(
+                            settings.show_erp_daily_sales_profit === null || settings
+                            .show_erp_daily_sales_profit === undefined ?
+                            '1' :
+                            String(Number(settings.show_erp_daily_sales_profit))
+                        );
+                        $("#show_erp_low_stock_products").val(
+                            settings.show_erp_low_stock_products === null || settings
+                            .show_erp_low_stock_products === undefined ?
+                            '1' :
+                            String(Number(settings.show_erp_low_stock_products))
+                        );
 
                         if (settings.currency_position) {
                             $("#currency_position").val(settings.currency_position).trigger("change");
@@ -2737,7 +2785,7 @@
             const dashboardSubsectionMap = {
                 crm: "#show_crm_lead_pipeline, #show_crm_conversion, #show_crm_followup_load, #show_crm_meeting_momentum, #show_crm_lead_status_mix, #show_crm_activity_trend, #show_crm_pipeline_quality, #show_crm_recent_leads, #show_crm_next_7_days",
                 hr: "#show_hr_staff_strength, #show_hr_active_staff, #show_hr_monthly_attendance, #show_hr_personal_progress, #show_hr_attendance_pattern, #show_hr_salary_payroll_trend, #show_hr_payroll_snapshot, #show_hr_attendance_watch, #show_hr_payroll_status",
-                erp: "#show_erp_total_sales, #show_erp_total_purchase, #show_erp_total_expense, #show_erp_sales_invoice_count, #show_erp_purchase_invoice_count, #show_erp_customers_count, #show_erp_vendors_count, #show_erp_sales_chart, #show_erp_purchase_chart, #show_erp_recent_sales, #show_erp_recent_purchases, #show_erp_recent_products, #show_erp_products_delivery, #show_erp_recent_rentals"
+                erp: "#show_erp_total_sales, #show_erp_total_purchase, #show_erp_total_expense, #show_erp_sales_invoice_count, #show_erp_purchase_invoice_count, #show_erp_customers_count, #show_erp_vendors_count, #show_erp_sales_chart, #show_erp_purchase_chart, #show_erp_recent_sales, #show_erp_recent_purchases, #show_erp_recent_products, #show_erp_products_delivery, #show_erp_recent_rentals, #show_erp_outstanding_ledgers, #show_erp_daily_sales_profit, #show_erp_low_stock_products"
             };
 
             function syncDashboardSectionState() {
@@ -3410,6 +3458,9 @@
                 formData.append("show_erp_recent_products", $("#show_erp_recent_products").val());
                 formData.append("show_erp_products_delivery", $("#show_erp_products_delivery").val());
                 formData.append("show_erp_recent_rentals", $("#show_erp_recent_rentals").val());
+                formData.append("show_erp_outstanding_ledgers", $("#show_erp_outstanding_ledgers").val());
+                formData.append("show_erp_daily_sales_profit", $("#show_erp_daily_sales_profit").val());
+                formData.append("show_erp_low_stock_products", $("#show_erp_low_stock_products").val());
 
                 formData.append("selectedSubAdminId", selectedSubAdminId);
                 formData.append("_token", "{{ csrf_token() }}");

@@ -1683,6 +1683,20 @@
                 background: #334155 !important;
             }
         }
+
+        .latest-sales-filter-select {
+            height: 30px;
+            width: auto !important;
+            font-size: 12px;
+            font-weight: 500;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            background-color: #ffffff;
+            color: #374151;
+            padding: 2px 26px 2px 10px;
+            min-width: 110px;
+            cursor: pointer;
+        }
     </style>
     <div class="content db-page">
         <div class="db-m-head d-md-none">
@@ -3138,6 +3152,377 @@
                         </div>
                     @endif
 
+                    @if ($showErpDashboard && in_array($role, ['inventory-manager', 'sales-manager', 'purchase-manager', 'admin', 'sub-admin']) && ($showErpOutstandingLedgers ?? true))
+                        @php
+                            $olWidget = $outstandingLedgersWidget ?? [
+                                'summary' => ['count' => 0, 'total_billed' => 0, 'total_paid' => 0, 'total_pending' => 0],
+                                'rows' => [],
+                            ];
+                        @endphp
+                        <div class="col-12">
+                            <div class="card mb-4"
+                                style="border-radius: 8px; overflow: hidden; border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+                                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2"
+                                    style="background-color: #e87b1e; padding: 12px 16px; border-bottom: none;">
+                                    <h4 class="card-title mb-0" style="color:#fff;font-size:16px;font-weight:500;">
+                                        Outstanding Ledgers (Due Days Wise)
+                                    </h4>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <input type="text" id="ledgerSearchInput" class="form-control form-control-sm"
+                                            placeholder="Search party / bill..."
+                                            style="width: 160px; height: 30px; font-size: 12px; border-radius: 4px; border: none;">
+                                        <input type="text" id="ledgerDateRange" class="form-control form-control-sm"
+                                            placeholder="Date Range / Due Days" readonly
+                                            style="width: 195px; height: 30px; font-size: 12px; border-radius: 4px; border: none; background-color: #ffffff; cursor: pointer;">
+                                        <select id="ledgerTypeFilter" class="form-select form-select-sm latest-sales-filter-select">
+                                            <option value="all" selected>All Parties</option>
+                                            <option value="customer">Customer</option>
+                                            <option value="vendor">Vendor</option>
+                                        </select>
+                                        <select id="ledgerStatusFilter" class="form-select form-select-sm latest-sales-filter-select">
+                                            <option value="all" selected>All Status</option>
+                                            <option value="pending">Pending / Due</option>
+                                            <option value="paid">Paid</option>
+                                        </select>
+                                        <a href="{{ route('account_ledger.add') }}" class="btn btn-sm"
+                                            style="background:#fff;color:#e87b1e;border:none;border-radius:4px;font-weight:600;padding:4px 14px;height:30px;display:inline-flex;align-items:center;white-space:nowrap;">
+                                            View Ledger
+                                        </a>
+                                    </div>
+                                </div>
+                                <div class="card-body p-0"
+                                    style="border:1px solid #f0f0f0;border-top:none;border-radius:0 0 8px 8px;">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 px-3 py-2"
+                                        style="background-color: #f9fafb; border-bottom: 1px solid #f0f0f0;">
+                                        <div class="d-flex flex-wrap align-items-center gap-4">
+                                            <div>
+                                                <span style="font-size: 11px; color: #6b7280; font-weight: 600; text-transform: uppercase;">Records:</span>
+                                                <strong id="ledgerSummaryCount" style="font-size: 13px; color: #111827;">{{ $olWidget['summary']['count'] }}</strong>
+                                            </div>
+                                            <div>
+                                                <span style="font-size: 11px; color: #6b7280; font-weight: 600; text-transform: uppercase;">Total Billed:</span>
+                                                <strong id="ledgerSummaryBilled" style="font-size: 13px; color: #111827;">
+                                                    @if ($currencyPosition === 'left'){{ $currencySymbol }}@endif{{ number_format($olWidget['summary']['total_billed'], 2) }}@if ($currencyPosition === 'right'){{ $currencySymbol }}@endif
+                                                </strong>
+                                            </div>
+                                            <div>
+                                                <span style="font-size: 11px; color: #6b7280; font-weight: 600; text-transform: uppercase;">Paid:</span>
+                                                <strong id="ledgerSummaryPaid" style="font-size: 13px; color: #10b981;">
+                                                    @if ($currencyPosition === 'left'){{ $currencySymbol }}@endif{{ number_format($olWidget['summary']['total_paid'], 2) }}@if ($currencyPosition === 'right'){{ $currencySymbol }}@endif
+                                                </strong>
+                                            </div>
+                                            <div>
+                                                <span style="font-size: 11px; color: #6b7280; font-weight: 600; text-transform: uppercase;">Pending / Due:</span>
+                                                <strong id="ledgerSummaryPending" style="font-size: 13px; color: #ea5455;">
+                                                    @if ($currencyPosition === 'left'){{ $currencySymbol }}@endif{{ number_format($olWidget['summary']['total_pending'], 2) }}@if ($currencyPosition === 'right'){{ $currencySymbol }}@endif
+                                                </strong>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="table-responsive" style="max-height: 320px; overflow-y: auto;">
+                                        <table class="table mb-0" style="table-layout: auto;">
+                                            <thead style="background:#f9fafb; position: sticky; top: 0; z-index: 1;">
+                                                <tr>
+                                                    <th style="font-weight: 600; color: #374151;">Party Name</th>
+                                                    <th style="font-weight: 600; color: #374151;">Type</th>
+                                                    <th style="font-weight: 600; color: #374151;">Bill / Order No</th>
+                                                    <th style="font-weight: 600; color: #374151;">Date</th>
+                                                    <th style="font-weight: 600; color: #374151;">Due Days</th>
+                                                    <th style="font-weight: 600; color: #374151;">Total</th>
+                                                    <th style="font-weight: 600; color: #374151;">Paid</th>
+                                                    <th style="font-weight: 600; color: #374151;">Pending</th>
+                                                    <th style="font-weight: 600; color: #374151; text-align: right;">Status</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="outstandingLedgersTableBody">
+                                                @forelse ($olWidget['rows'] as $olRow)
+                                                    @php
+                                                        $dueBadgeClass = 'bg-success';
+                                                        if ($olRow['pending_amount'] > 0) {
+                                                            if ($olRow['due_days'] > 60) {
+                                                                $dueBadgeClass = 'bg-danger';
+                                                            } elseif ($olRow['due_days'] > 30) {
+                                                                $dueBadgeClass = 'bg-warning text-dark';
+                                                            } else {
+                                                                $dueBadgeClass = 'bg-info text-dark';
+                                                            }
+                                                        }
+                                                        $statusBadgeClass = $olRow['is_paid'] ? 'bg-success' : ($olRow['paid_amount'] > 0 ? 'bg-primary' : 'bg-warning text-dark');
+                                                    @endphp
+                                                    <tr style="cursor: pointer;" onclick="window.location='{{ $olRow['url'] }}'">
+                                                        <td style="vertical-align: middle; font-weight: 600; color: #111827;">{{ $olRow['party_name'] }}</td>
+                                                        <td style="vertical-align: middle;">
+                                                            <span class="badge {{ $olRow['party_type'] === 'Customer' ? 'bg-light text-primary border' : 'bg-light text-dark border' }}" style="font-size: 11px;">
+                                                                {{ $olRow['party_type'] }}
+                                                            </span>
+                                                        </td>
+                                                        <td style="vertical-align: middle; color: #374151; font-weight: 500;">{{ $olRow['bill_no'] }}</td>
+                                                        <td style="vertical-align: middle; color: #6b7280; font-size: 12px;">{{ $olRow['bill_date'] }}</td>
+                                                        <td style="vertical-align: middle;">
+                                                            @if ($olRow['pending_amount'] > 0)
+                                                                <span class="badge {{ $dueBadgeClass }}" style="font-size: 11px;">{{ $olRow['due_days'] }} Days</span>
+                                                            @else
+                                                                <span class="badge bg-success" style="font-size: 11px;">Cleared</span>
+                                                            @endif
+                                                        </td>
+                                                        <td style="vertical-align: middle; font-weight: 600; color: #111827;">
+                                                            @if ($currencyPosition === 'left'){{ $currencySymbol }}@endif{{ number_format($olRow['total_amount'], 2) }}@if ($currencyPosition === 'right'){{ $currencySymbol }}@endif
+                                                        </td>
+                                                        <td style="vertical-align: middle; font-weight: 600; color: #10b981;">
+                                                            @if ($currencyPosition === 'left'){{ $currencySymbol }}@endif{{ number_format($olRow['paid_amount'], 2) }}@if ($currencyPosition === 'right'){{ $currencySymbol }}@endif
+                                                        </td>
+                                                        <td style="vertical-align: middle; font-weight: 600; color: {{ $olRow['pending_amount'] > 0 ? '#ea5455' : '#6b7280' }};">
+                                                            @if ($currencyPosition === 'left'){{ $currencySymbol }}@endif{{ number_format($olRow['pending_amount'], 2) }}@if ($currencyPosition === 'right'){{ $currencySymbol }}@endif
+                                                        </td>
+                                                        <td style="vertical-align: middle; text-align: right;">
+                                                            <span class="badge {{ $statusBadgeClass }}" style="font-size: 11px;">{{ $olRow['status'] }}</span>
+                                                        </td>
+                                                    </tr>
+                                                @empty
+                                                    <tr>
+                                                        <td colspan="9" class="text-center text-muted" style="padding: 20px;">
+                                                            No ledger records found.
+                                                        </td>
+                                                    </tr>
+                                                @endforelse
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
+            @php
+                $showDailySalesProfitSection = ($showErpDashboard ?? true)
+                    && ($showErpDailySalesProfit ?? true)
+                    && in_array($role, ['inventory-manager', 'sales-manager', 'purchase-manager', 'admin', 'sub-admin', 'staff']);
+                $dspTotals = $dailySalesProfitWidget['totals'] ?? ['sales' => 0, 'purchase' => 0, 'profit' => 0];
+                $dspRows = $dailySalesProfitWidget['rows'] ?? [];
+                $catRows = $categorySalesWidget ?? [];
+            @endphp
+            @if ($showDailySalesProfitSection)
+                <div class="col-12 mb-4">
+                    <div class="card mb-0" style="border-radius: 8px; overflow: hidden; border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+                        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2"
+                            style="background-color: #1b2850; color: #ffffff; padding: 12px 20px; border-bottom: none;">
+                            <div class="d-flex align-items-center gap-2">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" style="color: #ff9f43;">
+                                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                                </svg>
+                                <h4 class="card-title mb-0" style="color: #ffffff; font-size: 16px; font-weight: 600;">
+                                    Daily Sales, Category &amp; Profit Details (Last 14 Days)
+                                </h4>
+                            </div>
+                            <div class="d-flex align-items-center flex-wrap gap-2">
+                                <span class="badge bg-white text-dark px-2 py-1" style="font-size: 12px; font-weight: 600;">
+                                    Sales: {{ $currencySymbol }}{{ number_format((float) ($dspTotals['sales'] ?? 0), 2) }}
+                                </span>
+                                <span class="badge px-2 py-1" style="background-color: #f59e0b; color: #111827; font-size: 12px; font-weight: 600;">
+                                    Purchase: {{ $currencySymbol }}{{ number_format((float) ($dspTotals['purchase'] ?? 0), 2) }}
+                                </span>
+                                <span class="badge px-2 py-1" style="background-color: #10b981; color: #ffffff; font-size: 12px; font-weight: 600;">
+                                    Profit: {{ $currencySymbol }}{{ number_format((float) ($dspTotals['profit'] ?? 0), 2) }}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="card-body" style="padding: 18px 20px;">
+                            <div id="dailySalesProfitChart" style="min-height: 270px;"></div>
+
+                            <div class="row mt-3 pt-2" style="border-top: 1px solid #eef0f4;">
+                                <div class="col-lg-6 col-12 mb-3 mb-lg-0">
+                                    <h6 class="fw-bold mb-2" style="color: #1b2850; font-size: 14px;">
+                                        Daily Sales &amp; Profit Details
+                                    </h6>
+                                    <div class="table-responsive" style="max-height: 260px; overflow-y: auto;">
+                                        <table class="table table-hover mb-0" style="font-size: 13px;">
+                                            <thead style="position: sticky; top: 0; background-color: #f8fafc; z-index: 1;">
+                                                <tr>
+                                                    <th style="font-weight: 600; color: #374151;">Date</th>
+                                                    <th class="text-end" style="font-weight: 600; color: #374151;">Sales ({{ $currencySymbol }})</th>
+                                                    <th class="text-end" style="font-weight: 600; color: #374151;">Purchase ({{ $currencySymbol }})</th>
+                                                    <th class="text-end" style="font-weight: 600; color: #374151;">Profit ({{ $currencySymbol }})</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @forelse ($dspRows as $dspRow)
+                                                    @php
+                                                        $rowProfit = (float) ($dspRow['profit'] ?? 0);
+                                                    @endphp
+                                                    <tr>
+                                                        <td>{{ $dspRow['date'] }}</td>
+                                                        <td class="text-end">{{ number_format((float) ($dspRow['sales'] ?? 0), 2) }}</td>
+                                                        <td class="text-end">{{ number_format((float) ($dspRow['purchase'] ?? 0), 2) }}</td>
+                                                        <td class="text-end fw-semibold" style="color: {{ $rowProfit >= 0 ? '#10b981' : '#ef4444' }};">
+                                                            {{ number_format($rowProfit, 2) }}
+                                                        </td>
+                                                    </tr>
+                                                @empty
+                                                    <tr>
+                                                        <td colspan="4" class="text-center text-muted py-3">No daily sales data found.</td>
+                                                    </tr>
+                                                @endforelse
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-6 col-12">
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                        <h6 class="fw-bold mb-0" style="color: #1b2850; font-size: 14px;">
+                                            Category-wise Sales
+                                        </h6>
+                                        <div class="d-flex align-items-center flex-wrap gap-2">
+                                            <select id="categorySalesPeriodFilter" class="form-select form-select-sm" style="width: auto; min-width: 130px; font-size: 12px;">
+                                                <option value="today" selected>Today</option>
+                                                <option value="yesterday">Yesterday</option>
+                                                <option value="last_14_days">Last 14 Days</option>
+                                                <option value="custom">Custom Date</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div id="categorySalesCustomDateWrap" class="d-none align-items-center flex-wrap gap-2 mb-2">
+                                        <input type="date" id="categorySalesFromDate" class="form-control form-control-sm" style="width: auto; font-size: 12px;"
+                                            value="{{ now('Asia/Kolkata')->toDateString() }}">
+                                        <span class="text-muted" style="font-size: 12px;">to</span>
+                                        <input type="date" id="categorySalesToDate" class="form-control form-control-sm" style="width: auto; font-size: 12px;"
+                                            value="{{ now('Asia/Kolkata')->toDateString() }}">
+                                        <button type="button" id="categorySalesApplyCustomBtn" class="btn btn-sm btn-primary" style="font-size: 12px; padding: 3px 10px;">
+                                            Apply
+                                        </button>
+                                    </div>
+                                    <div class="table-responsive" style="max-height: 260px; overflow-y: auto;">
+                                        <table class="table table-hover mb-0" style="font-size: 13px;">
+                                            <thead style="position: sticky; top: 0; background-color: #f8fafc; z-index: 1;">
+                                                <tr>
+                                                    <th style="font-weight: 600; color: #374151;">Category</th>
+                                                    <th class="text-end" style="font-weight: 600; color: #374151;">Qty</th>
+                                                    <th class="text-end" style="font-weight: 600; color: #374151;">Sales ({{ $currencySymbol }})</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="categorySalesTableBody">
+                                                @forelse ($catRows as $catRow)
+                                                    <tr>
+                                                        <td>{{ $catRow['category'] }}</td>
+                                                        <td class="text-end">{{ rtrim(rtrim(number_format((float) ($catRow['qty'] ?? 0), 2), '0'), '.') ?: '0' }}</td>
+                                                        <td class="text-end fw-semibold">{{ number_format((float) ($catRow['sales'] ?? 0), 2) }}</td>
+                                                    </tr>
+                                                @empty
+                                                    <tr>
+                                                        <td colspan="3" class="text-center text-muted py-3">No category sales data found.</td>
+                                                    </tr>
+                                                @endforelse
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+                    @if ($showErpDashboard && in_array($role, ['inventory-manager', 'sales-manager', 'purchase-manager', 'admin', 'sub-admin']) && ($showErpLowStockProducts ?? true))
+                        <div class="col-12">
+                            <div class="card mb-4"
+                                style="border-radius: 8px; overflow: hidden; border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+                                <div class="card-header d-flex justify-content-between align-items-center"
+                                    style="background-color: #e87b1e; padding: 12px 16px; border-bottom: none;">
+                                    <h4 class="card-title mb-0" style="color:#fff;font-size:16px;font-weight:500;">
+                                        Low Stock Products
+                                    </h4>
+                                    <a href="{{ route('inventory.list') }}" class="btn btn-sm"
+                                        style="background:#fff;color:#e87b1e;border:none;border-radius:4px;font-weight:600;padding:4px 16px;">
+                                        View All
+                                    </a>
+                                </div>
+                                <div class="card-body p-0"
+                                    style="border:1px solid #f0f0f0;border-top:none;border-radius:0 0 8px 8px;">
+                                    <div class="table-responsive" style="max-height: 320px; overflow-y: auto;">
+                                        <table class="table mb-0" style="table-layout: auto;">
+                                            <thead style="background:#f9fafb; position: sticky; top: 0; z-index: 1;">
+                                                <tr>
+                                                    <th style="font-weight: 600; color: #374151;">Product Name</th>
+                                                    <th style="font-weight: 600; color: #374151;">Price</th>
+                                                    <th style="font-weight: 600; color: #374151;">Batch-wise Stock</th>
+                                                    <th style="font-weight: 600; color: #374151;">Total Stock</th>
+                                                    <th style="font-weight: 600; color: #374151;">Min Qty</th>
+                                                    <th style="font-weight: 600; color: #374151; text-align: right;">Action</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @forelse ($lowStockProducts ?? [] as $lsProduct)
+                                                    @php
+                                                        $lsImages = is_string($lsProduct->images) ? json_decode($lsProduct->images, true) : $lsProduct->images;
+                                                        $lsImg = !empty($lsImages) && isset($lsImages[0])
+                                                            ? env('ImagePath') . 'storage/' . $lsImages[0]
+                                                            : env('ImagePath') . 'admin/assets/img/product/noimage.png';
+                                                        $lsPrice = (float) ($lsProduct->price ?? 0);
+                                                        $lsThreshold = ((float) ($lsProduct->minimum_stock_qty ?? 0)) > 0
+                                                            ? (float) $lsProduct->minimum_stock_qty
+                                                            : 5;
+                                                        $lsTotalQty = (float) ($lsProduct->quantity ?? 0);
+                                                        $lsIsLow = $lsTotalQty <= $lsThreshold;
+                                                    @endphp
+                                                    <tr>
+                                                        <td style="vertical-align: middle;">
+                                                            <div style="display: flex; align-items: center; gap: 10px;">
+                                                                <img src="{{ asset($lsImg) }}" alt="Product"
+                                                                    style="width: 34px; height: 34px; object-fit: cover; border-radius: 6px; flex-shrink: 0; border: 1px solid #e5e7eb;">
+                                                                <div>
+                                                                    <a href="{{ route('product.edit', $lsProduct->id) }}"
+                                                                        style="color: #374151; font-weight: 600; text-decoration: none;">
+                                                                        {{ $lsProduct->name }}
+                                                                    </a>
+                                                                    @if (!empty($lsProduct->SKU))
+                                                                        <div style="font-size: 11px; color: #6b7280;">SKU: {{ $lsProduct->SKU }}</div>
+                                                                    @endif
+                                                                </div>
+                                                            </div>
+                                                        </td>
+                                                        <td style="vertical-align: middle; font-weight: 600; color: #111827;">
+                                                            @if ($currencyPosition === 'left'){{ $currencySymbol }}@endif{{ number_format($lsPrice, 2) }}@if ($currencyPosition === 'right'){{ $currencySymbol }}@endif
+                                                        </td>
+                                                        <td style="vertical-align: middle;">
+                                                            @if (!empty($lsProduct->batch_no))
+                                                                <span class="badge bg-secondary" style="font-size: 11px;">{{ $lsProduct->batch_no }}</span>
+                                                            @else
+                                                                <span class="text-muted" style="font-size: 12px;">N/A</span>
+                                                            @endif
+                                                        </td>
+                                                        <td style="vertical-align: middle;">
+                                                            <span class="fw-bold {{ $lsIsLow ? 'text-danger' : 'text-dark' }}">
+                                                                {{ rtrim(rtrim(number_format($lsTotalQty, 2), '0'), '.') ?: '0' }}
+                                                            </span>
+                                                            @if ($lsIsLow)
+                                                                <span class="badge bg-danger ms-1" style="font-size: 10px;">Low Stock</span>
+                                                            @endif
+                                                        </td>
+                                                        <td style="vertical-align: middle; color: #6b7280;">
+                                                            {{ rtrim(rtrim(number_format((float) ($lsProduct->minimum_stock_qty ?? 0), 2), '0'), '.') ?: '0' }}
+                                                        </td>
+                                                        <td style="vertical-align: middle; text-align: right;">
+                                                            <a href="{{ route('product.edit', $lsProduct->id) }}" class="btn btn-sm btn-outline-primary" style="font-size: 12px;">
+                                                                Edit
+                                                            </a>
+                                                        </td>
+                                                    </tr>
+                                                @empty
+                                                    <tr>
+                                                        <td colspan="6" class="text-center text-muted" style="padding: 20px;">
+                                                            No low stock products found.
+                                                        </td>
+                                                    </tr>
+                                                @endforelse
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
                     
                 </div>
             </div>
@@ -4235,6 +4620,282 @@
                     }
                 }
             });
+
+            @if (in_array($role, ['inventory-manager', 'sales-manager', 'purchase-manager', 'admin', 'sub-admin']))
+                function formatDashboardCurrency(amount) {
+                    const num = Number(amount || 0).toLocaleString('en-IN', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+                    const symbol = @json($currencySymbol);
+                    const position = @json($currencyPosition);
+                    return position === 'right' ? (num + symbol) : (symbol + num);
+                }
+
+                let ledgerFromDate = '';
+                let ledgerToDate = '';
+
+                if ($.fn.daterangepicker && typeof moment !== 'undefined') {
+                    $('#ledgerDateRange').daterangepicker({
+                        autoUpdateInput: false,
+                        opens: 'left',
+                        locale: {
+                            cancelLabel: 'Clear',
+                            format: 'DD MMM YYYY'
+                        },
+                        ranges: {
+                            '0 - 15 Days': [moment().subtract(15, 'days'), moment()],
+                            '16 - 30 Days': [moment().subtract(30, 'days'), moment().subtract(16, 'days')],
+                            '31 - 60 Days': [moment().subtract(60, 'days'), moment().subtract(31, 'days')],
+                            '60+ Days': [moment().subtract(10, 'years'), moment().subtract(61, 'days')]
+                        }
+                    });
+
+                    $('#ledgerDateRange').on('apply.daterangepicker', function(ev, picker) {
+                        ledgerFromDate = picker.startDate.format('YYYY-MM-DD');
+                        ledgerToDate = picker.endDate.format('YYYY-MM-DD');
+                        const label = picker.chosenLabel && picker.chosenLabel !== 'Custom Range'
+                            ? picker.chosenLabel
+                            : (picker.startDate.format('DD MMM YYYY') + ' - ' + picker.endDate.format('DD MMM YYYY'));
+                        $(this).val(label);
+                        loadOutstandingLedgersWidget();
+                    });
+
+                    $('#ledgerDateRange').on('cancel.daterangepicker', function() {
+                        ledgerFromDate = '';
+                        ledgerToDate = '';
+                        $(this).val('');
+                        loadOutstandingLedgersWidget();
+                    });
+                }
+
+                function loadOutstandingLedgersWidget() {
+                    const type = $('#ledgerTypeFilter').val() || 'all';
+                    const status = $('#ledgerStatusFilter').val() || 'all';
+                    const search = $('#ledgerSearchInput').val() || '';
+
+                    $.ajax({
+                        url: "{{ route('dashboard.outstanding-ledgers') }}",
+                        method: 'GET',
+                        data: { type: type, status: status, search: search, from_date: ledgerFromDate, to_date: ledgerToDate },
+                        success: function(res) {
+                            if (!res || !res.status || !res.data) return;
+                            const s = res.data.summary || {};
+                            $('#ledgerSummaryCount').text(s.count || 0);
+                            $('#ledgerSummaryBilled').text(formatDashboardCurrency(s.total_billed || 0));
+                            $('#ledgerSummaryPaid').text(formatDashboardCurrency(s.total_paid || 0));
+                            $('#ledgerSummaryPending').text(formatDashboardCurrency(s.total_pending || 0));
+
+                            const $tbody = $('#outstandingLedgersTableBody');
+                            $tbody.empty();
+
+                            const rows = res.data.rows || [];
+                            if (rows.length === 0) {
+                                $tbody.append('<tr><td colspan="9" class="text-center text-muted" style="padding: 20px;">No ledger records found.</td></tr>');
+                                return;
+                            }
+
+                            rows.forEach(function(row) {
+                                let dueBadgeClass = 'bg-success';
+                                let dueText = 'Cleared';
+                                if (row.pending_amount > 0) {
+                                    dueText = row.due_days + ' Days';
+                                    if (row.due_days > 60) {
+                                        dueBadgeClass = 'bg-danger';
+                                    } else if (row.due_days > 30) {
+                                        dueBadgeClass = 'bg-warning text-dark';
+                                    } else {
+                                        dueBadgeClass = 'bg-info text-dark';
+                                    }
+                                }
+                                const statusBadgeClass = row.is_paid ? 'bg-success' : (row.paid_amount > 0 ? 'bg-primary' : 'bg-warning text-dark');
+                                const typeBadgeClass = row.party_type === 'Customer' ? 'bg-light text-primary border' : 'bg-light text-dark border';
+
+                                const $tr = $('<tr style="cursor: pointer;"></tr>').on('click', function() {
+                                    window.location = row.url;
+                                });
+                                $tr.append($('<td style="vertical-align: middle; font-weight: 600; color: #111827;"></td>').text(row.party_name));
+                                $tr.append($('<td style="vertical-align: middle;"></td>').append($('<span class="badge ' + typeBadgeClass + '" style="font-size: 11px;"></span>').text(row.party_type)));
+                                $tr.append($('<td style="vertical-align: middle; color: #374151; font-weight: 500;"></td>').text(row.bill_no));
+                                $tr.append($('<td style="vertical-align: middle; color: #6b7280; font-size: 12px;"></td>').text(row.bill_date));
+                                $tr.append($('<td style="vertical-align: middle;"></td>').append($('<span class="badge ' + dueBadgeClass + '" style="font-size: 11px;"></span>').text(dueText)));
+                                $tr.append($('<td style="vertical-align: middle; font-weight: 600; color: #111827;"></td>').text(formatDashboardCurrency(row.total_amount)));
+                                $tr.append($('<td style="vertical-align: middle; font-weight: 600; color: #10b981;"></td>').text(formatDashboardCurrency(row.paid_amount)));
+                                $tr.append($('<td style="vertical-align: middle; font-weight: 600; color: ' + (row.pending_amount > 0 ? '#ea5455' : '#6b7280') + ';"></td>').text(formatDashboardCurrency(row.pending_amount)));
+                                $tr.append($('<td style="vertical-align: middle; text-align: right;"></td>').append($('<span class="badge ' + statusBadgeClass + '" style="font-size: 11px;"></span>').text(row.status)));
+                                $tbody.append($tr);
+                            });
+                        }
+                    });
+                }
+
+                let ledgerSearchTimer = null;
+                $('#ledgerTypeFilter, #ledgerStatusFilter').on('change', function() {
+                    loadOutstandingLedgersWidget();
+                });
+                $('#ledgerSearchInput').on('input', function() {
+                    clearTimeout(ledgerSearchTimer);
+                    ledgerSearchTimer = setTimeout(loadOutstandingLedgersWidget, 300);
+                });
+            @endif
+
+            @if (($showErpDashboard ?? true) && ($showErpDailySalesProfit ?? true) && in_array($role, ['inventory-manager', 'sales-manager', 'purchase-manager', 'admin', 'sub-admin', 'staff']))
+                @php
+                    $dspChartPayload = $dailySalesProfitWidget ?? ['labels' => [], 'sales' => [], 'purchases' => [], 'profits' => []];
+                @endphp
+                const dspWidgetData = @json($dspChartPayload);
+                const dspCurrencySymbol = @json($currencySymbol ?? '₹');
+
+                if (document.querySelector('#dailySalesProfitChart')) {
+                    new ApexCharts(document.querySelector('#dailySalesProfitChart'), {
+                        chart: {
+                            type: 'bar',
+                            height: 270,
+                            toolbar: { show: false },
+                            zoom: { enabled: false }
+                        },
+                        series: [
+                            {
+                                name: `Daily Sales (${dspCurrencySymbol})`,
+                                data: dspWidgetData.sales || []
+                            },
+                            {
+                                name: `Daily Purchase (${dspCurrencySymbol})`,
+                                data: dspWidgetData.purchases || []
+                            },
+                            {
+                                name: `Daily Profit (${dspCurrencySymbol})`,
+                                data: dspWidgetData.profits || []
+                            }
+                        ],
+                        colors: ['#ff9f43', '#3b82f6', '#22c55e'],
+                        plotOptions: {
+                            bar: {
+                                horizontal: false,
+                                columnWidth: '58%',
+                                borderRadius: 2
+                            }
+                        },
+                        dataLabels: { enabled: false },
+                        stroke: {
+                            show: true,
+                            width: 2,
+                            colors: ['transparent']
+                        },
+                        xaxis: {
+                            categories: dspWidgetData.labels || []
+                        },
+                        yaxis: {
+                            labels: {
+                                formatter: function(value) {
+                                    return Math.round(value).toLocaleString();
+                                }
+                            }
+                        },
+                        tooltip: {
+                            y: {
+                                formatter: function(value) {
+                                    return dspCurrencySymbol + Number(value || 0).toLocaleString(undefined, {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2
+                                    });
+                                }
+                            }
+                        },
+                        grid: {
+                            borderColor: '#edf0f5'
+                        },
+                        legend: {
+                            position: 'bottom',
+                            horizontalAlign: 'center'
+                        }
+                    }).render();
+                }
+
+                const categoryFilterEl = document.getElementById('categorySalesPeriodFilter');
+                const categoryCustomWrap = document.getElementById('categorySalesCustomDateWrap');
+                const categoryFromEl = document.getElementById('categorySalesFromDate');
+                const categoryToEl = document.getElementById('categorySalesToDate');
+                const categoryApplyBtn = document.getElementById('categorySalesApplyCustomBtn');
+                const categoryTableBody = document.getElementById('categorySalesTableBody');
+
+                function escapeHtmlDsp(str) {
+                    const div = document.createElement('div');
+                    div.textContent = str ?? '';
+                    return div.innerHTML;
+                }
+
+                function loadCategorySalesStats(period) {
+                    if (!categoryTableBody) return;
+
+                    const params = new URLSearchParams({ period: period });
+                    if (period === 'custom') {
+                        if (categoryFromEl && categoryFromEl.value) {
+                            params.append('from_date', categoryFromEl.value);
+                        }
+                        if (categoryToEl && categoryToEl.value) {
+                            params.append('to_date', categoryToEl.value);
+                        }
+                    }
+
+                    categoryTableBody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">Loading...</td></tr>';
+
+                    fetch(`{{ route('dashboard.category-sales-stats') }}?${params.toString()}`, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    })
+                    .then(res => res.json())
+                    .then(res => {
+                        const rows = (res && res.status && Array.isArray(res.data)) ? res.data : [];
+                        if (!rows.length) {
+                            categoryTableBody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">No category sales data found.</td></tr>';
+                            return;
+                        }
+                        categoryTableBody.innerHTML = rows.map(row => {
+                            const qtyFormatted = Number(row.qty || 0).toLocaleString(undefined, {
+                                minimumFractionDigits: 0,
+                                maximumFractionDigits: 2
+                            });
+                            const salesFormatted = Number(row.sales || 0).toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2
+                            });
+                            return `<tr>
+                                <td>${escapeHtmlDsp(row.category)}</td>
+                                <td class="text-end">${qtyFormatted}</td>
+                                <td class="text-end fw-semibold">${salesFormatted}</td>
+                            </tr>`;
+                        }).join('');
+                    })
+                    .catch(() => {
+                        categoryTableBody.innerHTML = '<tr><td colspan="3" class="text-center text-danger py-3">Failed to load category sales data.</td></tr>';
+                    });
+                }
+
+                if (categoryFilterEl) {
+                    categoryFilterEl.addEventListener('change', function() {
+                        const val = this.value;
+                        if (val === 'custom') {
+                            if (categoryCustomWrap) {
+                                categoryCustomWrap.classList.remove('d-none');
+                                categoryCustomWrap.classList.add('d-flex');
+                            }
+                            loadCategorySalesStats('custom');
+                        } else {
+                            if (categoryCustomWrap) {
+                                categoryCustomWrap.classList.add('d-none');
+                                categoryCustomWrap.classList.remove('d-flex');
+                            }
+                            loadCategorySalesStats(val);
+                        }
+                    });
+                }
+
+                if (categoryApplyBtn) {
+                    categoryApplyBtn.addEventListener('click', function() {
+                        loadCategorySalesStats('custom');
+                    });
+                }
+            @endif
         });
         // });
     </script>

@@ -383,6 +383,9 @@ class AuthController extends Controller
         $showErpRecentProducts = (bool) ($settings->show_erp_recent_products ?? true);
         $showErpProductsDelivery = (bool) ($settings->show_erp_products_delivery ?? true);
         $showErpRecentRentals = (bool) ($settings->show_erp_recent_rentals ?? true);
+        $showErpOutstandingLedgers = (bool) ($settings->show_erp_outstanding_ledgers ?? true);
+        $showErpDailySalesProfit = (bool) ($settings->show_erp_daily_sales_profit ?? true);
+        $showErpLowStockProducts = (bool) ($settings->show_erp_low_stock_products ?? true);
 
         $leadQuery = Lead::active()->where('branch_id', $BranchID);
 
@@ -654,6 +657,15 @@ class AuthController extends Controller
             });
 
         $showTodayAlertsModal = (bool) session()->pull('showTodayAlertsModal', false) && $user->role === 'admin';
+        $outstandingLedgersWidget = $this->buildOutstandingLedgersData($BranchID, 'all', 'all', 'all', '');
+        $dailySalesProfitWidget = $this->buildDailySalesProfitData((int) $BranchID);
+        $categorySalesWidget = $this->buildCategoryWiseSalesData((int) $BranchID, 'today');
+        $lowStockProducts = Product::where('isDeleted', '!=', 1)
+            ->where('branch_id', $BranchID)
+            ->whereRaw('COALESCE(quantity, 0) <= CASE WHEN COALESCE(minimum_stock_qty, 0) > 0 THEN minimum_stock_qty ELSE 5 END')
+            ->orderBy('quantity', 'asc')
+            ->limit(15)
+            ->get();
 
         return view('index', compact(
             'totalPurchaseAmount',
@@ -731,6 +743,13 @@ class AuthController extends Controller
             'showErpRecentProducts',
             'showErpProductsDelivery',
             'showErpRecentRentals',
+            'showErpOutstandingLedgers',
+            'showErpDailySalesProfit',
+            'showErpLowStockProducts',
+            'lowStockProducts',
+            'outstandingLedgersWidget',
+            'dailySalesProfitWidget',
+            'categorySalesWidget',
             'totalLeads',
             'newLeadsThisMonth',
             'convertedLeadCount',
@@ -1224,6 +1243,9 @@ class AuthController extends Controller
         $showErpRecentSales = (bool) ($settings->show_erp_recent_sales ?? true);
         $showErpRecentPurchases = (bool) ($settings->show_erp_recent_purchases ?? true);
         $showErpRecentRentals = (bool) ($settings->show_erp_recent_rentals ?? true);
+        $showErpOutstandingLedgers = (bool) ($settings->show_erp_outstanding_ledgers ?? true);
+        $showErpDailySalesProfit = (bool) ($settings->show_erp_daily_sales_profit ?? true);
+        $showErpLowStockProducts = (bool) ($settings->show_erp_low_stock_products ?? true);
         $showErpProductsDelivery = (bool) ($settings->show_erp_products_delivery ?? true);
 
 
@@ -1373,6 +1395,13 @@ class AuthController extends Controller
             'showErpRecentSales',
             'showErpRecentPurchases',
             'showErpRecentRentals',
+            'showErpOutstandingLedgers',
+            'showErpDailySalesProfit',
+            'showErpLowStockProducts',
+            'lowStockProducts',
+            'outstandingLedgersWidget',
+            'dailySalesProfitWidget',
+            'categorySalesWidget',
             'showErpProductsDelivery'
         ));
     }
@@ -1577,5 +1606,393 @@ class AuthController extends Controller
         ];
 
         return response()->json($results);
+    }
+
+    public function outstandingLedgersStats(Request $request)
+    {
+        $user = auth()->user();
+        $selectedSubAdminId = session('selectedSubAdminId');
+
+        if (!empty($selectedSubAdminId)) {
+            $BranchID = $selectedSubAdminId;
+        } elseif ($user->role === 'staff' && $user->branch_id) {
+            $BranchID = $user->branch_id;
+        } else {
+            $BranchID = $user->id;
+        }
+
+        $type = in_array($request->get('type'), ['all', 'customer', 'vendor'], true) ? $request->get('type') : 'all';
+        $dueDays = in_array($request->get('due_days'), ['all', '0_15', '16_30', '31_60', '60_plus'], true)
+            ? $request->get('due_days')
+            : 'all';
+        $status = in_array($request->get('status'), ['all', 'pending', 'paid'], true) ? $request->get('status') : 'all';
+        $search = trim((string) $request->get('search', ''));
+        $fromDate = trim((string) $request->get('from_date', ''));
+        $toDate = trim((string) $request->get('to_date', ''));
+
+        return response()->json([
+            'status' => true,
+            'data' => $this->buildOutstandingLedgersData($BranchID, $type, $dueDays, $status, $search, $fromDate, $toDate),
+        ]);
+    }
+
+    public function categorySalesStats(Request $request)
+    {
+        $user = auth()->user();
+        $selectedSubAdminId = session('selectedSubAdminId');
+
+        if (!empty($selectedSubAdminId)) {
+            $BranchID = (int) $selectedSubAdminId;
+        } elseif ($user->role === 'staff' && $user->branch_id) {
+            $BranchID = (int) $user->branch_id;
+        } else {
+            $BranchID = (int) $user->id;
+        }
+
+        $period = in_array($request->get('period'), ['today', 'yesterday', 'last_14_days', 'custom'], true)
+            ? $request->get('period')
+            : 'today';
+        $fromDate = $request->get('from_date');
+        $toDate = $request->get('to_date');
+
+        $staffUser = $user->role === 'staff' ? $user : null;
+
+        return response()->json([
+            'status' => true,
+            'data' => $this->buildCategoryWiseSalesData($BranchID, $period, $fromDate, $toDate, $staffUser),
+        ]);
+    }
+
+    private function buildDailySalesProfitData(int $BranchID, ?User $user = null): array
+    {
+        $endDate = Carbon::now('Asia/Kolkata')->endOfDay();
+        $startDate = Carbon::now('Asia/Kolkata')->subDays(13)->startOfDay();
+
+        $salesQuery = DB::table('orders')
+            ->where('isDeleted', '!=', 1)
+            ->where('branch_id', $BranchID)
+            ->where(function ($q) {
+                $q->whereNull('quotation_status')
+                    ->orWhereNotIn('quotation_status', ['quotation', 'advance_receipt']);
+            })
+            ->whereBetween('created_at', [$startDate, $endDate]);
+
+        if ($user) {
+            StaffDepartmentScope::applyRestrictedOrderJoinScope($salesQuery, $user, 'orders');
+        }
+
+        $dailySalesMap = $salesQuery
+            ->select(
+                DB::raw('DATE(created_at) as record_date'),
+                DB::raw('SUM(total_amount) as total')
+            )
+            ->groupBy(DB::raw('DATE(created_at)'))
+            ->pluck('total', 'record_date')
+            ->toArray();
+
+        $purchaseQuery = DB::table('purchase_invoice')
+            ->where('isDeleted', '!=', 1)
+            ->where('branch_id', $BranchID)
+            ->whereBetween('created_at', [$startDate, $endDate]);
+
+        if ($user) {
+            StaffDepartmentScope::applyStaffCreatedByScope($purchaseQuery, $user, 'created_by');
+        }
+
+        $dailyPurchaseMap = $purchaseQuery
+            ->select(
+                DB::raw('DATE(created_at) as record_date'),
+                DB::raw('SUM(grand_total) as total')
+            )
+            ->groupBy(DB::raw('DATE(created_at)'))
+            ->pluck('total', 'record_date')
+            ->toArray();
+
+        $labels = [];
+        $salesSeries = [];
+        $purchaseSeries = [];
+        $profitSeries = [];
+        $rows = [];
+        $totalSales = 0.0;
+        $totalPurchase = 0.0;
+
+        for ($i = 0; $i < 14; $i++) {
+            $day = $startDate->copy()->addDays($i);
+            $dateKey = $day->toDateString();
+            $label = $day->format('d M');
+
+            $sale = round((float) ($dailySalesMap[$dateKey] ?? 0), 2);
+            $purchase = round((float) ($dailyPurchaseMap[$dateKey] ?? 0), 2);
+            $profit = round($sale - $purchase, 2);
+
+            $labels[] = $label;
+            $salesSeries[] = $sale;
+            $purchaseSeries[] = $purchase;
+            $profitSeries[] = $profit;
+
+            $rows[] = [
+                'date' => $label,
+                'full_date' => $dateKey,
+                'sales' => $sale,
+                'purchase' => $purchase,
+                'profit' => $profit,
+            ];
+
+            $totalSales += $sale;
+            $totalPurchase += $purchase;
+        }
+
+        $totalSales = round($totalSales, 2);
+        $totalPurchase = round($totalPurchase, 2);
+        $totalProfit = round($totalSales - $totalPurchase, 2);
+
+        return [
+            'labels' => $labels,
+            'sales' => $salesSeries,
+            'purchases' => $purchaseSeries,
+            'profits' => $profitSeries,
+            'rows' => $rows,
+            'totals' => [
+                'sales' => $totalSales,
+                'purchase' => $totalPurchase,
+                'profit' => $totalProfit,
+            ],
+        ];
+    }
+
+    private function buildCategoryWiseSalesData(
+        int $BranchID,
+        string $period = 'today',
+        ?string $fromDate = null,
+        ?string $toDate = null,
+        ?User $user = null
+    ): array {
+        $now = Carbon::now('Asia/Kolkata');
+
+        switch ($period) {
+            case 'yesterday':
+                $rangeStart = $now->copy()->subDay()->startOfDay();
+                $rangeEnd = $now->copy()->subDay()->endOfDay();
+                break;
+            case 'last_14_days':
+                $rangeStart = $now->copy()->subDays(13)->startOfDay();
+                $rangeEnd = $now->copy()->endOfDay();
+                break;
+            case 'custom':
+                try {
+                    $rangeStart = !empty($fromDate)
+                        ? Carbon::parse($fromDate, 'Asia/Kolkata')->startOfDay()
+                        : $now->copy()->startOfDay();
+                    $rangeEnd = !empty($toDate)
+                        ? Carbon::parse($toDate, 'Asia/Kolkata')->endOfDay()
+                        : $rangeStart->copy()->endOfDay();
+                    if ($rangeEnd->lt($rangeStart)) {
+                        [$rangeStart, $rangeEnd] = [$rangeEnd->copy()->startOfDay(), $rangeStart->copy()->endOfDay()];
+                    }
+                } catch (\Throwable $e) {
+                    $rangeStart = $now->copy()->startOfDay();
+                    $rangeEnd = $now->copy()->endOfDay();
+                }
+                break;
+            case 'today':
+            default:
+                $rangeStart = $now->copy()->startOfDay();
+                $rangeEnd = $now->copy()->endOfDay();
+                break;
+        }
+
+        $query = DB::table('order_items')
+            ->join('orders', 'order_items.order_id', '=', 'orders.id')
+            ->leftJoin('products', 'order_items.product_id', '=', 'products.id')
+            ->leftJoin('categories', DB::raw('COALESCE(NULLIF(order_items.category_id, 0), products.category_id)'), '=', 'categories.id')
+            ->where('orders.isDeleted', '!=', 1)
+            ->where('orders.branch_id', $BranchID)
+            ->where('order_items.isDeleted', '!=', 1)
+            ->where(function ($q) {
+                $q->whereNull('orders.quotation_status')
+                    ->orWhereNotIn('orders.quotation_status', ['quotation', 'advance_receipt']);
+            })
+            ->whereBetween('orders.created_at', [$rangeStart, $rangeEnd]);
+
+        if ($user) {
+            StaffDepartmentScope::applyRestrictedOrderJoinScope($query, $user, 'orders');
+        }
+
+        $rows = $query
+            ->select(
+                DB::raw("COALESCE(categories.name, 'Uncategorized') as category_name"),
+                DB::raw('SUM(COALESCE(order_items.quantity, 0)) as total_qty'),
+                DB::raw('SUM(COALESCE(order_items.total_amount, order_items.price * order_items.quantity, 0)) as total_sales')
+            )
+            ->groupBy(DB::raw('COALESCE(categories.id, 0)'), DB::raw("COALESCE(categories.name, 'Uncategorized')"))
+            ->orderByDesc('total_sales')
+            ->get();
+
+        return $rows->map(function ($row) {
+            return [
+                'category' => $row->category_name ?: 'Uncategorized',
+                'qty' => round((float) $row->total_qty, 2),
+                'sales' => round((float) $row->total_sales, 2),
+            ];
+        })->values()->all();
+    }
+
+    private function buildOutstandingLedgersData($BranchID, string $type = 'all', string $dueDays = 'all', string $status = 'all', string $search = '', string $fromDate = '', string $toDate = ''): array
+    {
+        $today = Carbon::now('Asia/Kolkata')->startOfDay();
+        $entries = [];
+
+        if ($type === 'all' || $type === 'customer') {
+            $customerOrders = Order::with('user:id,name,phone')
+                ->where('isDeleted', '!=', 1)
+                ->where('branch_id', $BranchID)
+                ->where('quotation_status', '!=', 'quotation')
+                ->where('quotation_status', '!=', 'advance_receipt')
+                ->orderByDesc('created_at')
+                ->limit(150)
+                ->get(['id', 'order_number', 'user_id', 'total_amount', 'remaining_amount', 'payment_status', 'created_at']);
+
+            foreach ($customerOrders as $order) {
+                $totalAmount = (float) ($order->total_amount ?? 0);
+                $rawRemaining = $order->remaining_amount;
+                $statusLower = strtolower((string) ($order->payment_status ?? ''));
+
+                if ($rawRemaining !== null) {
+                    $pendingAmount = max(0.0, (float) $rawRemaining);
+                } elseif (in_array($statusLower, ['pending', 'partially'], true)) {
+                    $pendingAmount = $totalAmount;
+                } else {
+                    $pendingAmount = 0.0;
+                }
+                $paidAmount = max(0.0, $totalAmount - $pendingAmount);
+
+                $billDate = Carbon::parse($order->created_at)->startOfDay();
+                $days = $pendingAmount > 0 ? max(0, (int) $billDate->diffInDays($today)) : 0;
+
+                $ledgerStatus = $pendingAmount <= 0 ? 'Paid' : ($paidAmount > 0 ? 'Partially Paid' : 'Pending');
+
+                $entries[] = [
+                    'party_type' => 'Customer',
+                    'party_name' => $order->user?->name ?? 'Walk-in Customer',
+                    'bill_no' => $order->order_number ?? 'N/A',
+                    'bill_date' => $billDate->format('d M Y'),
+                    'bill_date_iso' => $billDate->format('Y-m-d'),
+                    'due_days' => $days,
+                    'total_amount' => $totalAmount,
+                    'paid_amount' => $paidAmount,
+                    'pending_amount' => $pendingAmount,
+                    'status' => $ledgerStatus,
+                    'is_paid' => $pendingAmount <= 0,
+                    'url' => route('sales.details', $order->id),
+                    'sort_ts' => $order->created_at ? Carbon::parse($order->created_at)->timestamp : 0,
+                ];
+            }
+        }
+
+        if ($type === 'all' || $type === 'vendor') {
+            $vendorInvoices = PurchaseInvoice::with('vendor:id,name,phone')
+                ->where('isDeleted', '!=', 1)
+                ->where('branch_id', $BranchID)
+                ->orderByDesc('created_at')
+                ->limit(150)
+                ->get(['id', 'invoice_number', 'bill_no', 'vendor_id', 'grand_total', 'remaining_amount', 'purchase_date', 'created_at']);
+
+            foreach ($vendorInvoices as $invoice) {
+                $totalAmount = (float) ($invoice->grand_total ?? 0);
+                $pendingAmount = $invoice->remaining_amount !== null ? max(0.0, (float) $invoice->remaining_amount) : 0.0;
+                $paidAmount = max(0.0, $totalAmount - $pendingAmount);
+
+                $dateSource = $invoice->purchase_date ?: $invoice->created_at;
+                $billDate = Carbon::parse($dateSource)->startOfDay();
+                $days = $pendingAmount > 0 ? max(0, (int) $billDate->diffInDays($today)) : 0;
+
+                $ledgerStatus = $pendingAmount <= 0 ? 'Paid' : ($paidAmount > 0 ? 'Partially Paid' : 'Pending');
+
+                $entries[] = [
+                    'party_type' => 'Vendor',
+                    'party_name' => $invoice->vendor?->name ?? 'N/A',
+                    'bill_no' => $invoice->bill_no ?: ($invoice->invoice_number ?? 'N/A'),
+                    'bill_date' => $billDate->format('d M Y'),
+                    'bill_date_iso' => $billDate->format('Y-m-d'),
+                    'due_days' => $days,
+                    'total_amount' => $totalAmount,
+                    'paid_amount' => $paidAmount,
+                    'pending_amount' => $pendingAmount,
+                    'status' => $ledgerStatus,
+                    'is_paid' => $pendingAmount <= 0,
+                    'url' => route('purchase.viewData', $invoice->id),
+                    'sort_ts' => $invoice->created_at ? Carbon::parse($invoice->created_at)->timestamp : 0,
+                ];
+            }
+        }
+
+        // Apply filters
+        $searchLower = mb_strtolower($search);
+        $fromIso = $fromDate !== '' ? Carbon::parse($fromDate)->format('Y-m-d') : '';
+        $toIso = $toDate !== '' ? Carbon::parse($toDate)->format('Y-m-d') : '';
+        $filtered = array_values(array_filter($entries, function ($row) use ($dueDays, $status, $searchLower, $fromIso, $toIso) {
+            if ($fromIso !== '' && ($row['bill_date_iso'] ?? '') < $fromIso) {
+                return false;
+            }
+            if ($toIso !== '' && ($row['bill_date_iso'] ?? '') > $toIso) {
+                return false;
+            }
+            if ($status === 'pending' && $row['pending_amount'] <= 0) {
+                return false;
+            }
+            if ($status === 'paid' && $row['pending_amount'] > 0) {
+                return false;
+            }
+
+            if ($dueDays !== 'all') {
+                if ($row['pending_amount'] <= 0) {
+                    return false;
+                }
+                $d = $row['due_days'];
+                if ($dueDays === '0_15' && ($d < 0 || $d > 15)) {
+                    return false;
+                }
+                if ($dueDays === '16_30' && ($d < 16 || $d > 30)) {
+                    return false;
+                }
+                if ($dueDays === '31_60' && ($d < 31 || $d > 60)) {
+                    return false;
+                }
+                if ($dueDays === '60_plus' && $d <= 60) {
+                    return false;
+                }
+            }
+
+            if ($searchLower !== '') {
+                $haystack = mb_strtolower($row['party_name'] . ' ' . $row['bill_no'] . ' ' . $row['party_type']);
+                if (!str_contains($haystack, $searchLower)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }));
+
+        // Sort: highest due days first for pending, then latest date
+        usort($filtered, function ($a, $b) {
+            if ($a['due_days'] !== $b['due_days']) {
+                return $b['due_days'] <=> $a['due_days'];
+            }
+            return $b['sort_ts'] <=> $a['sort_ts'];
+        });
+
+        $totalBilled = array_sum(array_column($filtered, 'total_amount'));
+        $totalPaid = array_sum(array_column($filtered, 'paid_amount'));
+        $totalPending = array_sum(array_column($filtered, 'pending_amount'));
+
+        return [
+            'summary' => [
+                'count' => count($filtered),
+                'total_billed' => $totalBilled,
+                'total_paid' => $totalPaid,
+                'total_pending' => $totalPending,
+            ],
+            'rows' => array_slice($filtered, 0, 50),
+        ];
     }
 }

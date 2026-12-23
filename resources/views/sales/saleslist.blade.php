@@ -2040,18 +2040,20 @@
                         <div class="col-md-2 col-6 filter-field">
                             <div class="mb-1 custom-select2">
                                 @php
-                                    $openRentalRecords = request()->query('status') === 'rental';
                                     $salesListSetting = \App\Models\Setting::first();
+                                    $rentalEnabledForList = salesSettingEnabled($salesListSetting, 'rental', false);
+                                    $requestedStatus = request()->query('status');
+                                    $openRentalRecords = $rentalEnabledForList && ($requestedStatus === 'rental' || blank($requestedStatus));
                                 @endphp
                                 <select id="filter-status" class="form-control form-control-sm filter-select2"
                                     data-placeholder="All Statuses">
                                     <option value="all">All Statuses</option>
+                                    @if ($rentalEnabledForList)
+                                        <option value="rental" @selected($openRentalRecords)>Rental</option>
+                                    @endif
                                     <option value="sales" @selected(!$openRentalRecords)>Sales</option>
                                     @if (salesSettingEnabled($salesListSetting, 'quotation', true))
                                         <option value="quotation">Quotation</option>
-                                    @endif
-                                    @if (salesSettingEnabled($salesListSetting, 'rental', false))
-                                        <option value="rental" @selected($openRentalRecords)>Rental</option>
                                     @endif
                                     @if (salesSettingEnabled($salesListSetting, 'advance_receipt', false))
                                         <option value="advance_receipt">Advance Receipt</option>
@@ -2080,18 +2082,18 @@
                 </div>
 
                 <div class="sl-status-tabs" id="slStatusTabs" role="tablist" aria-label="Order type">
+                    @if ($rentalEnabledForList)
+                        <button type="button" class="sl-status-tab{{ $openRentalRecords ? ' active' : '' }}" data-status="rental">Rental</button>
+                        @if(app('hasPermission')(2, 'edit'))
+                            <a class="storage-launch" href="{{ route('storage.scan') }}" data-storage-open><i class="fas fa-qrcode"></i> Scan QR / Outward</a>
+                        @endif
+                    @endif
                     <button type="button" class="sl-status-tab{{ $openRentalRecords ? '' : ' active' }}" data-status="sales">Sales</button>
                     @if (salesSettingEnabled($salesListSetting, 'transfer', true))
                         <button type="button" class="sl-status-tab" data-status="transfer">Transfer</button>
                     @endif
                     @if (salesSettingEnabled($salesListSetting, 'quotation', true))
                         <button type="button" class="sl-status-tab" data-status="quotation">Quotation</button>
-                    @endif
-                    @if (salesSettingEnabled($salesListSetting, 'rental', false))
-                        <button type="button" class="sl-status-tab{{ $openRentalRecords ? ' active' : '' }}" data-status="rental">Rental</button>
-                        @if(app('hasPermission')(2, 'edit'))
-                            <a class="storage-launch" href="{{ route('storage.scan') }}" data-storage-open><i class="fas fa-qrcode"></i> Scan QR / Outward</a>
-                        @endif
                     @endif
                     @if (salesSettingEnabled($salesListSetting, 'advance_receipt', false))
                         <button type="button" class="sl-status-tab" data-status="advance_receipt">Advance Receipt</button>

@@ -3218,8 +3218,9 @@
                 formData.append("advance_receipt", $("#advance_receipt").val());
                 formData.append("rental", $("#rental").val());
                 formData.append("enable_variant_product", $("#enable_variant_product").val());
-                formData.append("appointment_reminder_hours_before", $("#appointment_reminder_hours_before")
-                    .val());
+                if ($("#appointment_reminder_hours_before").length && $("#appointment_reminder_hours_before").val() !== '') {
+                    formData.append("appointment_reminder_hours_before", $("#appointment_reminder_hours_before").val());
+                }
 
                 // Send AJAX
                 $.ajax({

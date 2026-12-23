@@ -16,8 +16,6 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        $schedule->command('license:verify')->daily();
-
         // Keep Baileys WhatsApp bridge alive without PM2 (shared host / cron only)
         $schedule->call(function () {
             $serverDir = base_path('whatsapp-session-server');

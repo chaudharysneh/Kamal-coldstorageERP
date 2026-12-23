@@ -1709,6 +1709,22 @@
                         <i class="fa fa-plus me-1"></i> Bill
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" style="min-width: 200px; padding: 8px 0; border-radius: 8px;margin-top: 5px !important;">
+                        @if (app('hasPermission')(2, 'view') && optional(\App\Models\Setting::first())->rental)
+                        <li>
+                            <a class="dropdown-item d-flex align-items-center py-2" href="{{ route('sales.list', ['status' => 'rental']) }}" style="font-size: 14px; font-weight: 500;">
+                                <i class="fas fa-clipboard-list text-warning me-2" style="font-size: 16px; width: 20px; text-align: center;" aria-hidden="true"></i>
+                                Rental Records
+                            </a>
+                        </li>
+                        @endif
+                        @if ($canAddSalesBills && optional(\App\Models\Setting::first())->rental)
+                        <li>
+                            <a class="dropdown-item d-flex align-items-center py-2" href="{{ route('sales.add', ['sale_type' => 'rental']) }}" style="font-size: 14px; font-weight: 500;">
+                                <i class="fa fa-truck text-info me-2" style="font-size: 16px; width: 20px; text-align: center;"></i>
+                                New Rental
+                            </a>
+                        </li>
+                        @endif
                         @if (app('hasPermission')(2, 'view'))
                         <li>
                             <a class="dropdown-item d-flex align-items-center py-2" href="{{ route('sales.list') }}" style="font-size: 14px; font-weight: 500;">
@@ -1740,22 +1756,6 @@
                             </a>
                         </li>
                         @endif
-                        @if(optional(\App\Models\Setting::first())->rental)
-                        <li>
-                            <a class="dropdown-item d-flex align-items-center py-2" href="{{ route('sales.add', ['sale_type' => 'rental']) }}" style="font-size: 14px; font-weight: 500;">
-                                <i class="fa fa-truck text-info me-2" style="font-size: 16px; width: 20px; text-align: center;"></i>
-                                New Rental
-                            </a>
-                        </li>
-                        @endif
-                        @endif
-                        @if (app('hasPermission')(2, 'view') && optional(\App\Models\Setting::first())->rental)
-                        <li>
-                            <a class="dropdown-item d-flex align-items-center py-2" href="{{ route('sales.list', ['status' => 'rental']) }}" style="font-size: 14px; font-weight: 500;">
-                                <i class="fas fa-clipboard-list text-warning me-2" style="font-size: 16px; width: 20px; text-align: center;" aria-hidden="true"></i>
-                                Rental Records
-                            </a>
-                        </li>
                         @endif
                     </ul>
                 </div>

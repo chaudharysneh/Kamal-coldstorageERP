@@ -12,7 +12,7 @@ return [
     | (The separate fablead-license server project uses LICENSE_ENABLED=false there only.)
     |
     */
-    'enabled' => true,
+    'enabled' => false,
 
     /*
     | Product identifier — must match the value on your license server.

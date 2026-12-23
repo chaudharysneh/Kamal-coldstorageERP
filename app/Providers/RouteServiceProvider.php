@@ -48,17 +48,6 @@ class RouteServiceProvider extends ServiceProvider
 
             Route::middleware('web')
                 ->group(base_path('routes/web.php'));
-
-            Route::middleware('web')
-                ->group(base_path('routes/license.php'));
-
-            // License server API + admin are not shipped in the buyer ERP build.
-            if (config('license.admin_enabled')) {
-                require base_path('routes/license-api.php');
-
-                Route::middleware('web')
-                    ->group(base_path('routes/license-admin.php'));
-            }
         });
     }
 }

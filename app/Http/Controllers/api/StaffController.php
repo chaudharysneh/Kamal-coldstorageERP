@@ -603,7 +603,7 @@ class StaffController extends Controller
         // dd($customer);
 
         // Get all modules
-        $modules = Module::orderBy('id')->get();
+        $modules = Module::visible()->orderBy('id')->get();
 
         // Fetch permissions for this user
         $permissions = UserPermission::where('user_id', $id)->get();
@@ -1073,7 +1073,7 @@ class StaffController extends Controller
 
     public function index()
     {
-        $modules = Module::select('id', 'module as module_name', 'created_at')->get();
+        $modules = Module::visible()->select('id', 'module as module_name', 'created_at')->get();
 
         return response()->json([
             'status'  => true,

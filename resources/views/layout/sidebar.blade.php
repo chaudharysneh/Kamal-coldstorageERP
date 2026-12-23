@@ -377,19 +377,19 @@
                                     <li><a href="{{ route('sales.list') }}">All Sales & Bills</a></li>
                                 @endif
                                 @if (app('hasPermission')(2, 'add'))
+                                    @if(optional(\App\Models\Setting::first())->rental)
+                                    <li><a href="{{ route('sales.add', ['sale_type' => 'rental']) }}" data-search="new rental add erp">New Rental</a></li>
+                                    @endif
                                     <li><a href="{{ route('sales.add', ['sale_type' => 'sales']) }}" data-search="new sales bill add erp">New Sales</a></li>
                                     @if(salesSettingEnabled(\App\Models\Setting::first(), 'quotation', true))
                                     <li><a href="{{ route('sales.add', ['sale_type' => 'quotation']) }}" data-search="new quotation add erp">New Quotation</a></li>
-                                    @endif
-                                    @if(optional(\App\Models\Setting::first())->rental)
-                                    <li><a href="{{ route('sales.add', ['sale_type' => 'rental']) }}" data-search="new rental add erp">New Rental</a></li>
                                     @endif
                                 @endif
                             </ul>
                         </li>
                     @endif
 
-                    @if (app('hasPermission')(50, 'view'))
+                    {{-- @if (app('hasPermission')(50, 'view'))
                         <li class="submenu sidebar-module {{ request()->routeIs('online-store.*') ? 'active' : '' }}">
                             <a href="javascript:void(0);" class="{{ request()->routeIs('online-store.*') ? 'subdrop' : '' }}" data-search="online store my store dashboard items orders reports">
                                 <i class="fas fa-store"></i>
@@ -410,7 +410,7 @@
                                 </li>
                             </ul>
                         </li>
-                    @endif
+                    @endif --}}
 
                     @if (app('hasPermission')(39, 'view'))
                         <li class="sidebar-module sidebar-module-link">
@@ -421,7 +421,7 @@
                         </li>
                     @endif
 
-                    <li class="submenu sidebar-module">
+                    {{-- <li class="submenu sidebar-module">
                         <a href="javascript:void(0);">
                             <i class="fas fa-file-invoice"></i>
                             <span>Challan Bill</span> <span class="menu-arrow"></span>
@@ -430,7 +430,7 @@
                             <li><a href="{{ route('challan-bills.index') }}">All Challan Bill</a></li>
                             <li><a href="{{ route('challan-bills.create') }}">Add Challan Bill</a></li>
                         </ul>
-                    </li>
+                    </li> --}}
 
                     {{-- Purchases --}}
                     @if (app('hasPermission')(3, 'view') || app('hasPermission')(3, 'add'))
@@ -494,7 +494,7 @@
                         </li>
                     @endif --}}
 
-                    @if (app('hasPermission')(40, 'view') || app('hasPermission')(40, 'add'))
+                    {{-- @if (app('hasPermission')(40, 'view') || app('hasPermission')(40, 'add'))
                         <li class="submenu sidebar-module">
                             <a href="javascript:void(0);">
                                 <i class="fa fa-building-columns"></i>
@@ -509,7 +509,7 @@
                                 @endif
                             </ul>
                         </li>
-                    @endif
+                    @endif --}}
 
                     @if (app('hasPermission')(41, 'view'))
                         <li class="submenu sidebar-module">
@@ -1053,7 +1053,7 @@
                             @endif
                             @if (app('hasPermission')(14, 'view'))
                                 <li><a href="{{ route('setting.generalsettings') }}" class="{{ request()->routeIs('setting.generalsettings') ? 'active' : '' }}">Shop Settings</a></li>
-                                <li><a href="{{ route('setting.loyalty') }}">Loyalty Points</a></li>
+                                {{-- <li><a href="{{ route('setting.loyalty') }}">Loyalty Points</a></li> --}}
                                 <li><a href="{{ route('setting.customize-invoice') }}">Customize Invoice</a></li>
                                 <li><a href="{{ route('setting.invoice-print') }}">Invoice Print</a></li>
                             @endif

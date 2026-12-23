@@ -752,9 +752,6 @@
                 error: function (xhr) {
                     let res = xhr.responseJSON;
                     let msg = res?.error || res?.message || "Login failed.";
-                    if (res?.license_required) {
-                        msg += ' Go to <a href="{{ url('/license') }}">/license</a> to activate.';
-                    }
                     if (msg && msg.toLowerCase().includes('undefined variable')) {
                         msg = "Login failed. Please try again.";
                     }

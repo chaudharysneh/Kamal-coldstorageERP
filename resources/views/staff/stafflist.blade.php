@@ -616,8 +616,13 @@
             <div class="page-title">
                 <h4>All Staffs</h4>
             </div>
-            <div class="page-btn">
-                @if (app('hasPermission')(8, 'add'))
+            <div class="page-btn d-flex align-items-center gap-2">
+                @if (!is_null($staffUserLimit ?? null))
+                    <span class="badge {{ ($staffLimitReached ?? false) ? 'bg-danger' : 'bg-light text-dark border' }}" style="font-size: 12px; padding: 6px 10px;">
+                        Staff: {{ $currentStaffCount ?? 0 }} / {{ $staffUserLimit }}
+                    </span>
+                @endif
+                @if (app('hasPermission')(8, 'add') && !($staffLimitReached ?? false))
                 <a href="{{ route('staff.add') }}" class="btn btn-added btn-sm">
                     <img src="{{ env('ImagePath') . 'admin/assets/img/icons/plus.svg' }}" class="me-1" alt="img">New
                     Staff
@@ -625,10 +630,16 @@
                 @endif
             </div>
         </div>
+        @if (session('error'))
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                {{ session('error') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        @endif
         <div class="st-quick-links">
             <div class="st-quick-head">
                 <div class="st-quick-title">All Staffs</div>
-                @if (app('hasPermission')(8, 'add'))
+                @if (app('hasPermission')(8, 'add') && !($staffLimitReached ?? false))
                     <a href="{{ route('staff.add') }}" class="btn btn-sm btn-added">
                         <i class="fas fa-plus me-1"></i> New Staff
                     </a>
@@ -636,7 +647,7 @@
             </div>
         </div>
 
-        @if (app('hasPermission')(8, 'add'))
+        @if (app('hasPermission')(8, 'add') && !($staffLimitReached ?? false))
             <a href="{{ route('staff.add') }}" class="st-fab-new">
                 <i class="fas fa-user-plus"></i> Add New Staff
             </a>

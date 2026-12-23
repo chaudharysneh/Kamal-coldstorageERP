@@ -311,24 +311,22 @@ class StaffController extends Controller
     $user    = Auth::guard('api')->user();
     $userBranchId = ! empty($request->sub_admin_id)
         ? $request->sub_admin_id
-        : ($user->id ?? null);
+        : (($user && $user->role === 'staff' && $user->branch_id) ? $user->branch_id : ($user->id ?? null));
 
-    // ✅ Check user_limit from the admin's plan before allowing staff creation
-    $admin = User::find($userBranchId);
-    if ($admin) {
-        $plan = $admin->plan;
-        if ($plan && !is_null($plan->user_limit)) {
-            $currentStaffCount = User::where('branch_id', $userBranchId)
-                ->whereIn('role', ['staff', 'hr'])
-                ->where('isDeleted', 0)
-                ->count();
+    // ✅ Check user_limit from the active plan before allowing staff creation
+    $admin = $userBranchId ? User::find($userBranchId) : $user;
+    $plan = $admin ? $admin->getActivePlan() : ($user ? $user->getActivePlan() : null);
+    if ($plan && !is_null($plan->user_limit)) {
+        $currentStaffCount = User::where('branch_id', $userBranchId)
+            ->whereIn('role', ['staff', 'hr'])
+            ->where('isDeleted', 0)
+            ->count();
 
-            if ($currentStaffCount >= $plan->user_limit) {
-                return response()->json([
-                    'status'  => false,
-                    'message' => 'Staff limit reached. Your current plan allows a maximum of ' . $plan->user_limit . ' staff members. Please upgrade your plan to add more staff.',
-                ], 403);
-            }
+        if ($currentStaffCount >= (int) $plan->user_limit) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Staff limit reached. Your current plan allows a maximum of ' . $plan->user_limit . ' staff members. Please upgrade your plan to add more staff.',
+            ], 403);
         }
     }
 

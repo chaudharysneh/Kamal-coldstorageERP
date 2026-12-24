@@ -1735,13 +1735,14 @@ class ProductController extends Controller
             };
         }
 
+        $quickAdd = $request->boolean('pos_quick_add');
         $isWarrantyCategory = $this->isWarrantyCategoryId($request->category_id);
 
         $request->merge([
             'quantity' => $request->filled('quantity') ? $request->quantity : 0,
         ]);
 
-        if ($isWarrantyCategory || $request->boolean('is_rent_available')) {
+        if ($quickAdd || $isWarrantyCategory || $request->boolean('is_rent_available')) {
             $request->merge([
                 'price' => $request->filled('price') ? $request->price : 0,
             ]);
@@ -1757,7 +1758,9 @@ class ProductController extends Controller
 
         $rules = [
             'vendor_id'     => 'nullable|numeric',
-            'category_id'   => 'required|numeric',
+            'category_id'   => $quickAdd ? 'nullable|integer' : 'required|numeric',
+            'new_category'  => 'nullable|string|max:255',
+            'new_unit'      => 'nullable|string|max:255',
             'sub_category_id' => [
                 'nullable',
                 'numeric',
@@ -1801,7 +1804,7 @@ class ProductController extends Controller
             'wholesale_price' => 'nullable|numeric|gte:0',
             'specific_qty'    => 'nullable|string|max:255',
             'quantity'      => 'nullable|numeric|gte:0',
-            'unit_id' => 'required|numeric',
+            'unit_id' => $quickAdd ? 'nullable|integer' : 'required|numeric',
             'status'        => 'nullable|in:active,inactive',
             'availablility' => 'nullable|in:in_stock,out_stock',
             'stock_override' => 'sometimes|in:auto,in_stock,out_stock',
@@ -1929,6 +1932,22 @@ class ProductController extends Controller
         });
 
         $validated = $validator->validate();
+
+        if ($quickAdd) {
+            if (empty($validated['category_id'])) {
+                $name = trim($validated['new_category'] ?? '') ?: 'Default';
+                $category = Category::firstOrCreate(
+                    ['branch_id' => $branchId, 'name' => $name],
+                    ['isDeleted' => 0]
+                );
+                if ($category->isDeleted) {
+                    $category->update(['isDeleted' => 0]);
+                }
+                $validated['category_id'] = $category->id;
+            }
+            $validated['unit_id'] = $validated['unit_id']
+                ?? $this->findOrCreateImportUnit($validated['new_unit'] ?? null, $branchId)?->id;
+        }
 
         /* -------------------------------------------------
      | 2ï¸âƒ£ Upload Images

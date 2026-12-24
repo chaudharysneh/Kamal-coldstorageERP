@@ -11758,7 +11758,7 @@
                                 <span class="text-danger" id="product_modal_name_error"></span>
                             </div>
                             <div class="form-group col-md-3 col-6 mb-2">
-                                <label>Category <span class="text-danger">*</span></label>
+                                <label>Category <span class="text-danger product-edit-required">*</span></label>
                                 <select id="product_modal_category" class="form-control">
                                     <option value="">Select Category</option>
                                     @foreach ($categories as $category)
@@ -11778,7 +11778,7 @@
                                 <span class="text-danger" id="product_modal_brand_error"></span>
                             </div>
                             <div class="form-group col-md-3 col-6 mb-2">
-                                <label>Unit <span class="text-danger">*</span></label>
+                                <label>Unit <span class="text-danger product-edit-required">*</span></label>
                                 <select id="product_modal_unit" class="form-control">
                                     <option value="">Select Unit</option>
                                     @foreach ($units as $unit)
@@ -11807,7 +11807,7 @@
                                 <span class="text-danger" id="product_modal_purchase_price_error"></span>
                             </div>
                             <div class="form-group col-md-3 col-6 mb-2 normal-product-field-modal">
-                                <label>Price <span class="text-danger">*</span></label>
+                                <label>Price <span class="text-danger product-edit-required">*</span></label>
                                 <input type="text" id="product_modal_price" class="form-control"
                                     inputmode="decimal" placeholder="Enter Price">
                                 <span class="text-danger" id="product_modal_price_error"></span>
@@ -12411,6 +12411,8 @@
                     $("#addProductForm")[0].reset();
                     $(".text-danger.error-text").text("");
                     $("#saveProductBtn").data('mode', 'edit');
+                    $('.product-edit-required').show();
+                    resetQuickCatalogFields();
 
                     // Set item type robustly
                     let itemType = (product.item_type || 'normal').toString().toLowerCase().trim();
@@ -12826,9 +12828,16 @@
             let itemType = $("input[name='item_type_modal']:checked").val() || 'normal';
             formData.append('item_type', itemType);
             formData.append('name', $("#product_modal_name").val().trim());
-            formData.append('category_id', $("#product_modal_category").val());
+            formData.append('pos_quick_add', '1');
+            ['category', 'unit'].forEach(function(key) {
+                const value = $('#product_modal_' + key).val() || '';
+                if (value.startsWith('new:')) {
+                    formData.append('new_' + key, value.slice(4));
+                } else if (value) {
+                    formData.append(key + '_id', value);
+                }
+            });
             formData.append('brand_id', $("#product_modal_brand").val() || '');
-            formData.append('unit_id', $("#product_modal_unit").val());
             formData.append('SKU', $("#product_modal_sku").val().trim());
             formData.append('hsn_code', $("#product_modal_hsn_code").val().trim());
             formData.append('purchase_price', $("#product_modal_purchase_price").val().trim());
@@ -12896,25 +12905,47 @@
 
         function validateProductModalForCreate() {
             clearProductModalFieldErrors();
-            let isValid = true;
-            let itemType = $("input[name='item_type_modal']:checked").val() || 'normal';
-            const required = [
-                { id: 'product_modal_name', errId: 'product_modal_name_error', label: 'Product name is required.' },
-                { id: 'product_modal_category', errId: 'product_modal_category_error', label: 'Category is required.' },
-                { id: 'product_modal_unit', errId: 'product_modal_unit_error', label: 'Unit is required.' }
-            ];
-            if (itemType !== 'variant') {
-                required.push({ id: 'product_modal_price', errId: 'product_modal_price_error', label: 'Price is required.' });
-            }
-            required.forEach(function(f) {
-                let val = $('#' + f.id).val();
-                if (!val || val.toString().trim() === '') {
-                    $('#' + f.errId).text(f.label);
-                    $('#' + f.id).addClass('is-invalid');
-                    isValid = false;
-                }
+            if ($('#product_modal_name').val().trim()) return true;
+            $('#product_modal_name_error').text('Product name is required.');
+            $('#product_modal_name').addClass('is-invalid');
+            return false;
+        }
+
+        function resetQuickCatalogFields() {
+            $('#product_modal_category, #product_modal_unit').each(function() {
+                const field = $(this);
+                if (field.hasClass('select2-hidden-accessible')) field.select2('destroy');
+                field.find('option[value^="new:"]').remove();
+                field.val('');
             });
-            return isValid;
+        }
+
+        function setupQuickCatalogFields() {
+            resetQuickCatalogFields();
+            const category = $('#product_modal_category');
+            const existing = category.find('option').filter(function() {
+                return this.text.trim().toLowerCase() === 'default';
+            }).first();
+            if (!existing.length) category.append(new Option('Default', 'new:Default'));
+            category.val(existing.val() || 'new:Default');
+
+            $('#product_modal_category, #product_modal_unit').each(function() {
+                const field = $(this);
+                field.select2({
+                    dropdownParent: $('#addProductModal'),
+                    width: '100%',
+                    placeholder: field.find('option:first').text(),
+                    allowClear: true,
+                    tags: true,
+                    createTag: function(params) {
+                        const name = params.term.trim();
+                        if (!name || field.find('option').is(function() {
+                            return this.value && this.text.trim().toLowerCase() === name.toLowerCase();
+                        })) return null;
+                        return { id: 'new:' + name, text: name };
+                    }
+                });
+            });
         }
 
         function prefillQuickAddFromLastProduct() {
@@ -12937,14 +12968,8 @@
                         return;
                     }
                     let product = res.product;
-                    if (product.category_id) {
-                        $("#product_modal_category").val(product.category_id).trigger('change');
-                    }
                     if (product.brand_id) {
                         $("#product_modal_brand").val(product.brand_id).trigger('change');
-                    }
-                    if (product.unit_id) {
-                        $("#product_modal_unit").val(product.unit_id).trigger('change');
                     }
                     if (product.hsn_code) {
                         $("#product_modal_hsn_code").val(product.hsn_code);
@@ -12985,6 +13010,8 @@
 
             clearProductModalFieldErrors();
             $("#addProductForm")[0].reset();
+            $('.product-edit-required').hide();
+            setupQuickCatalogFields();
             $("#product_modal_image_preview").empty();
             $("#variantsBodyModal").empty();
             $("#item_type_normal_modal").prop("checked", true);
@@ -13312,6 +13339,14 @@
                         return;
                     }
 
+                    ['category', 'unit'].forEach(function(key) {
+                        const name = formData.get('new_' + key);
+                        const id = response.product[key + '_id'];
+                        const field = $('#product_modal_' + key);
+                        if (name && id && !field.find('option').is(function() { return this.value === String(id); })) {
+                            field.append(new Option(name, id));
+                        }
+                    });
                     $("#addProductModal").modal("hide");
 
                     try {

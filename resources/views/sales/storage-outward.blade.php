@@ -92,6 +92,7 @@ main{display:none}body{background:white;color:black}#labels{display:block}
     <output id="scan-count" aria-live="polite" aria-atomic="true">Scanned: 0</output>
 </div></form>
 <div id="camera"></div><p role="status" id="message"></p>
+<small id="sound-warning" role="status" hidden>Scan sound unavailable. Allow sound for this site.</small>
 </section>
 @endif
 @foreach($batches ?? [] as $batch)
@@ -192,7 +193,8 @@ if (start && !window.Html5Qrcode) {
     preload.href = decoderUrl;
     document.head.append(preload);
 }
-const beepFile = reader ? fetch("{{ asset('beep.mp3') }}").then(r => r.arrayBuffer()).catch(() => null) : null;
+const scanAudio = reader ? new Audio('/beep.mp3') : null;
+const beepFile = reader ? fetch(scanAudio.src).then(r => r.arrayBuffer()).catch(() => null) : null;
 let soundContext, beepBuffer;
 function enableScanSound() {
     const Context = window.AudioContext || window.webkitAudioContext;
@@ -202,21 +204,34 @@ function enableScanSound() {
             soundContext = new Context();
             beepBuffer = beepFile.then(data => data && soundContext.decodeAudioData(data)).catch(() => null);
         }
-        if (soundContext.state === 'suspended') soundContext.resume().catch(() => {});
+        if (soundContext.state !== 'running') soundContext.resume().catch(() => {});
     } catch { /* Scanning remains available without audio. */ }
 }
-function beepOnSuccess() {
-    beepBuffer?.then(buffer => {
-        if (!buffer || soundContext.state !== 'running') return;
+async function beepOnRead() {
+    const warning = document.querySelector('#sound-warning');
+    warning.hidden = true;
+    try {
+        const buffer = await beepBuffer;
+        if (!buffer || soundContext.state !== 'running') {
+            scanAudio.currentTime = 0;
+            await scanAudio.play();
+            return;
+        }
         const source = soundContext.createBufferSource();
         source.buffer = buffer;
         source.connect(soundContext.destination);
         source.start();
-    });
+    } catch {
+        warning.hidden = false;
+    }
 }
+reader?.addEventListener('pointerdown', enableScanSound);
+scan?.addEventListener('keydown', enableScanSound);
 let scanQueue = Promise.resolve();
 function queueScan(value) {
     if (busy) return;
+    // A beep confirms a read. Only the quantity counter confirms a bag was added.
+    if (value.trim()) beepOnRead();
     scanQueue = scanQueue.then(() => addScan(value)).catch(() => notice('Unable to read label. Please retry.'));
 }
 function notice(text) { if (message) message.textContent = text; }
@@ -263,7 +278,6 @@ async function addScan(raw) {
     if (batches.some(b=>b!==row && Number(b.querySelector('.qty')?.value)>0)) return notice('Confirm or clear the previous product first.');
     if (!qty.checkValidity()) return notice('Correct the quantity before scanning.');
     qty.value = Number(qty.value)+1;
-    beepOnSuccess();
     batches.forEach(b=>b.classList.toggle('active', b===row));
     preview(row);
     notice(row.querySelector('h2').textContent);

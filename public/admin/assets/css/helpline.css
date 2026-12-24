@@ -477,7 +477,7 @@
         display: block;
         position: absolute;
         top: 50%;
-        left: 45px;
+        left: 58px;
         z-index: 5;
         transform: translateY(-50%);
     }
@@ -495,7 +495,7 @@
 
 @media (max-width: 575px) {
     .header:has(.helpline-header-mobile) .header-left {
-        left: 82px !important;
+        left: 95px !important;
     }
 }
 

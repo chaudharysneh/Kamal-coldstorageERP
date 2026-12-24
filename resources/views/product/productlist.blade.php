@@ -5015,7 +5015,7 @@
                 { key: 'status', label: 'Status', group: 'Details', render: function(p) { return plChoice(p.status); } },
                 { key: 'secondary_unit', field: 'secondary_unit_id', label: 'Secondary Unit', group: 'Price & Stock', render: function(p) { return plText(p.secondary_unit?.unit_name); } },
                 { key: 'conversion_rate', label: 'Conversion Rate', group: 'Price & Stock' },
-                { key: 'is_rent_available', label: 'Available for Rent', group: 'Rental', render: function(p) { return plYesNo(p.is_rent_available); } },
+                { key: 'is_rent_available', label: 'Rental', group: 'Rental', render: function(p) { return plYesNo(p.is_rent_available); } },
                 { key: 'rent_period', label: 'Rent Type', group: 'Rental', render: function(p) { return plChoice(p.rent_period); } },
                 { key: 'rent_price', label: 'Rent Price', group: 'Rental', render: function(p) { return plMoney(p.rent_price); } },
                 { key: 'gst_option', label: 'GST Option', group: 'Details', render: function(p) {
@@ -5163,6 +5163,24 @@
             }
 
             var plVisibleKeys = plLoadKeys();
+            var plHasRentals = false;
+            var plAutoRental = !plVisibleKeys.includes('is_rent_available');
+            try {
+                if (localStorage.getItem('productListRentalHidden') === '1') plAutoRental = false;
+            } catch (e) {}
+
+            function plIsRental(product) {
+                return [true, 1, '1', 'true'].includes(product.is_rent_available);
+            }
+
+            function plSyncRentalColumn(products) {
+                plHasRentals = Array.isArray(products) && products.some(plIsRental);
+                if (!plAutoRental || plHasRentals === plVisibleKeys.includes('is_rent_available')) return;
+                if (plHasRentals) plVisibleKeys.push('is_rent_available');
+                else plVisibleKeys = plVisibleKeys.filter(key => key !== 'is_rent_available');
+                plRenderChooser();
+                plApplyColumns();
+            }
             var PL_WIDTHS_STORAGE = 'productListColumnWidths.v1';
 
             function plLoadWidths() {
@@ -5465,9 +5483,17 @@
                 $('#plColumnsList').html(html);
             }
 
-            function plSetColumns(keys) {
+            function plSetColumns(keys, reset = false) {
+                if (reset) {
+                    plAutoRental = true;
+                    try { localStorage.removeItem('productListRentalHidden'); } catch (e) {}
+                } else if (keys.includes('is_rent_available') !== plVisibleKeys.includes('is_rent_available')) {
+                    plAutoRental = false;
+                    try { localStorage.setItem('productListRentalHidden', keys.includes('is_rent_available') ? '0' : '1'); } catch (e) {}
+                }
                 plVisibleKeys = keys.slice();
-                try { localStorage.setItem(PL_COLUMNS_STORAGE, JSON.stringify(plVisibleKeys)); } catch (e) {}
+                const savedKeys = plAutoRental ? keys.filter(key => key !== 'is_rent_available') : keys;
+                try { localStorage.setItem(PL_COLUMNS_STORAGE, JSON.stringify(savedKeys)); } catch (e) {}
                 plRenderChooser();
                 plApplyColumns();
                 plShowSelectedCardFields();
@@ -5481,7 +5507,7 @@
                 plSetColumns(PL_ALL_COLUMNS.map(function(c) { return c.key; }));
             });
             $('#plColumnsDefault').on('click', function() {
-                plSetColumns(plDefaultKeys());
+                plSetColumns(plDefaultKeys().concat(plHasRentals ? ['is_rent_available'] : []), true);
             });
             $('#plColumnsResetWidths').on('click', function() {
                 plColWidths = {};
@@ -6987,6 +7013,7 @@
                         saveProductListFilters();
                         if (response.status) {
                             let products = response.data;
+                            plSyncRentalColumn(products);
                             let currencySymbol = response.currencySymbol || '₹';
                             let currencyPosition = response.currencyPosition || 'left';
                             plMoneyFmt = { symbol: currencySymbol, position: currencyPosition };
@@ -7092,20 +7119,9 @@
                                     }
                                 }
 
-                                let formattedPrice = 'N/A';
-                                if (product.price !== undefined && product.price !== null &&
-                                    product.price !== '') {
-                                    let priceVal = parseFloat(product.price).toLocaleString(
-                                        undefined, {
-                                            minimumFractionDigits: 2,
-                                            maximumFractionDigits: 2
-                                        });
-                                    if (currencyPosition === 'left') {
-                                        formattedPrice = currencySymbol + priceVal;
-                                    } else {
-                                        formattedPrice = priceVal + currencySymbol;
-                                    }
-                                }
+                                const isRental = plIsRental(product);
+                                const formattedPrice = plMoney(isRental ? product.rent_price : product.price);
+                                const rateSummary = isRental ? '' : productRate2.summary(product);
 
                                 const manualStock = product.stock_override;
                                 const isLowStock = manualStock ? manualStock === 'out_stock'
@@ -7229,7 +7245,7 @@
                                             <span class="pl-m-amount" data-pl-column="price">${formattedPrice}</span>
                 </div>
                                             <div class="small text-muted" data-pl-column="branch">Branch · ${branchName}</div>
-                                            ${productRate2.summary(product)}
+                                            ${rateSummary}
                                             <div class="pl-m-badges">
                                                 <span class="pl-m-badge ${showDeletedProducts ? 'is-deleted' : (isLowStock ? 'is-low' : 'is-ok')}">${showDeletedProducts ? 'DELETED' : stockLabel.toUpperCase()}</span>
                                                 <span class="pl-m-code" data-pl-column="sku">${mobileCode}</span>
@@ -7310,7 +7326,7 @@
                                 }
 
                                 rowData.push(`<div class="text-center">${quantityDisplay}</div>`);
-                                rowData.push(`<div class="text-center">${formattedPrice}${productRate2.summary(product)}</div>`);
+                                rowData.push(`<div class="text-center">${formattedPrice}${rateSummary}</div>`);
                                 const rate2Obj = parsedSellingPrices.find(rate => {
                                     if (!rate) return false;
                                     const rName = String(rate.name || '').trim();

@@ -3436,6 +3436,14 @@
             cursor: pointer;
         }
 
+        .pl-page .quick-print-barcode-btn:is(:hover, :focus, :active) {
+            background: #ff9f43 !important;
+            color: #192743 !important;
+        }
+        .pl-page .quick-print-barcode-btn:is(:hover, :focus, :active) i {
+            color: inherit !important;
+        }
+
         #plColumnsBtn {
             background: #fff;
             color: #ff9f43;
@@ -4932,7 +4940,7 @@
             // Use server-side setting so headers and row data are always in sync
             var enableVariantsFromSetting = {{ \App\Models\Setting::first()?->enable_variant_product ? 1 : 0 }};
 
-            var PL_COLUMNS_STORAGE = 'productListColumns.v3';
+            var PL_COLUMNS_STORAGE = 'productListColumns.v4';
             var plMoneyFmt = { symbol: '₹', position: 'left' };
 
             function plMoney(v) {
@@ -5114,7 +5122,9 @@
             });
             PL_EXTRA_COLUMNS.forEach(function(c, i) { c.index = 12 + i; });
 
-            var PL_ALL_COLUMNS = PL_BASE_COLUMNS.concat(PL_EXTRA_COLUMNS);
+            var PL_ALL_COLUMNS = PL_BASE_COLUMNS.concat(PL_EXTRA_COLUMNS, [
+                { key: 'print', label: 'Print Barcode', group: 'Basic', index: 12 + PL_EXTRA_COLUMNS.length }
+            ]);
             var PL_GROUP_ORDER = ['Basic', 'Price & Stock', 'Details', 'Rental', 'Extra MRP & Rate', 'Variants'];
 
             function plGetHeaderIndex(key, fallback) {
@@ -5140,19 +5150,23 @@
             }
 
             function plDefaultKeys() {
-                return PL_BASE_COLUMNS.map(function(c) { return c.key; });
+                return PL_BASE_COLUMNS.map(function(c) { return c.key; }).concat('print');
             }
 
             function plLoadKeys() {
                 try {
                     var saved = JSON.parse(localStorage.getItem(PL_COLUMNS_STORAGE) || 'null');
                     if (!Array.isArray(saved)) {
+                        saved = JSON.parse(localStorage.getItem('productListColumns.v3') || 'null');
+                        if (Array.isArray(saved)) saved.push('print');
+                    }
+                    if (!Array.isArray(saved)) {
                         var previous = JSON.parse(localStorage.getItem('productListColumns.v2') || 'null');
                         if (Array.isArray(previous)) {
-                            saved = ['branch'].concat(previous);
+                            saved = ['branch'].concat(previous, 'print');
                         } else {
                             previous = JSON.parse(localStorage.getItem('productListColumns.v1') || 'null');
-                            if (Array.isArray(previous)) saved = ['name', 'branch'].concat(previous);
+                            if (Array.isArray(previous)) saved = ['name', 'branch'].concat(previous, 'print');
                         }
                     }
                     if (Array.isArray(saved)) {
@@ -5237,15 +5251,14 @@
                 cols.push({
                     key: 'print',
                     label: 'Print Barcode',
-                    index: 11 + PL_EXTRA_COLUMNS.length,
+                    index: 12 + PL_EXTRA_COLUMNS.length,
                     minWidth: 75,
-                    defaultWidth: 120,
-                    alwaysVisible: true
+                    defaultWidth: 120
                 });
                 cols.push({
                     key: 'action',
                     label: 'Action',
-                    index: 12 + PL_EXTRA_COLUMNS.length,
+                    index: 13 + PL_EXTRA_COLUMNS.length,
                     minWidth: 54,
                     defaultWidth: 64,
                     alwaysVisible: true
@@ -5652,7 +5665,7 @@
 
             function plShowSelectedCardFields() {
                 var columns = PL_ALL_COLUMNS.filter(function(column) {
-                    return plVisibleKeys.includes(column.key) && (column.index >= 11 || ['unit', 'brand'].includes(column.key));
+                    return column.key !== 'print' && plVisibleKeys.includes(column.key) && (column.index >= 11 || ['unit', 'brand'].includes(column.key));
                 });
                 $('.datanew > tbody > tr').each(function() {
                     var $row = $(this);
@@ -7077,7 +7090,7 @@
                                     .name : "N/A");
 
                                 let quickPrintBarcodeBtn = showDeletedProducts ? '' : `
-                                    <div class="text-center">
+                                    <div class="text-center" data-pl-column="print">
                                         <a href="javascript:void(0);"
                                            class="btn btn-sm btn-outline-primary print-barcode-btn quick-print-barcode-btn"
                                            style="border-color:#ff9f43;color:#ff9f43;font-size:12px;padding:4px 10px;"

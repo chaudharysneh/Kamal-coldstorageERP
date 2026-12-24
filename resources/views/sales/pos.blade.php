@@ -4390,7 +4390,7 @@
             list-style: none;
         }
 
-        .product-lists li:last-child {
+        .product-lists:not(.pos-bill-search-row) li:last-child {
             width: 40px;
             text-align: center;
             flex-shrink: 0;
@@ -5184,6 +5184,8 @@
             }
 
             #pos-right-panel .product-lists.pos-bill-search-row {
+                /* Search uses the whole bill row, independent of item pricing columns. */
+                grid-template-columns: 24px minmax(0, 1fr);
                 overflow: visible;
                 height: auto;
                 min-height: 40px;
@@ -5197,6 +5199,14 @@
 
             #pos-right-panel .product-lists.pos-bill-search-row:focus-within {
                 z-index: 20;
+            }
+
+            #pos-right-panel .product-lists.pos-bill-search-row > li.pos-bill-search-cell {
+                overflow: visible;
+            }
+
+            #pos-right-panel .pos-bill-search-row .pos-bill-search-wrap {
+                max-width: 560px;
             }
 
             #pos-right-panel .product-lists.pos-bill-search-row > li {
@@ -5420,7 +5430,7 @@
             }
 
             #pos-right-panel .product-lists > li.delete-col,
-            #pos-right-panel .product-lists li:last-child {
+            #pos-right-panel .product-lists:not(.pos-bill-search-row) li:last-child {
                 position: static;
                 top: auto;
                 right: auto;
@@ -18097,11 +18107,6 @@
                             <div class="pos-bill-search-results pos-search-dropdown list-group bg-white shadow"></div>
                         </div>
                     </li>
-                    <li class="cart-col-edit"></li>
-                    <li class="cart-col-qty"></li>
-                    <li class="cart-col-disc"></li>
-                    <li class="cart-col-amt"></li>
-                    <li class="delete-col"></li>
                 </ul>`;
             };
 

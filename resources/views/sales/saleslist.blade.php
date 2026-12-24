@@ -4619,7 +4619,10 @@
             const tone = {fully_returned:'complete', partially_returned:'partial'}[order.return_status] || '';
             return `<div class="storage-tools">
                 <a data-storage-open href="/storage-orders/${order.id}" class="storage-balance ${tone}" title="View stock and history">${status} &middot; ${left} left</a>
-                <a data-storage-open href="/storage-orders/${order.id}#print" class="storage-print"><i class="fas fa-qrcode" aria-hidden="true"></i>Print QR</a></div>`;
+                <div class="d-flex flex-wrap gap-1">
+                    <a data-storage-open href="/storage-orders/${order.id}#print" class="storage-print"><i class="fas fa-qrcode" aria-hidden="true"></i>Print QR</a>
+                    <a data-storage-open href="/storage-orders/${order.id}" class="storage-print" title="Scan QR / Outward"><i class="fas fa-barcode" aria-hidden="true"></i>Scan</a>
+                </div></div>`;
         }
 
         function buildSalesActionDropdown(order, currentStatus) {

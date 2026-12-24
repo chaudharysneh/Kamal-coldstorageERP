@@ -304,11 +304,10 @@ class LoginController extends Controller
 
     private function loginRedirect(Request $request, User $user, string $redirect): string
     {
-        if ($user->role === 'admin' && !$request->session()->has('admin_activity_session_name')) {
-            $request->session()->put('url.intended', $redirect);
-
-            return route('activity-session.show');
-        }
+        // if ($user->role === 'admin' && !$request->session()->has('admin_activity_session_name')) {
+        //     $request->session()->put('url.intended', $redirect);
+        //     return route('activity-session.show');
+        // }
 
         return $redirect;
     }

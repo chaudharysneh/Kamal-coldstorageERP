@@ -2073,6 +2073,20 @@
             opacity: 0.72;
         }
 
+        .pos-search-item.rental-result {
+            grid-template-areas: "thumb body price";
+        }
+
+        .rental-result .pos-search-item-price {
+            align-self: center;
+            line-height: 1.25;
+        }
+
+        .rental-result .pos-search-item-name {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
         .pos-search-item-thumb {
             grid-area: thumb;
             width: 34px;
@@ -18375,6 +18389,9 @@
                 const searchOos = !searchWarranty && searchStock <= 0 && extraRateStock <= 0;
                 const sellingPricesAttr = encodeURIComponent(JSON.stringify(sellingRates));
                 const productName = window.escapePosSearchHtml(product.name ?? 'N/A');
+                const displayName = isRentalActive
+                    ? window.escapePosSearchHtml(String(product.name ?? 'N/A').toUpperCase()) + (codeText ? ' (' + codeText + ')' : '')
+                    : productName;
                 const productNameAttr = (product.name ?? 'N/A').replace(/"/g, '&quot;');
                 const gstBadge = product.gst_option === 'with_gst'
                     ? '<span class="pos-search-item-badge is-gst">GST</span>'
@@ -18409,7 +18426,7 @@
                         .replace(/'/g, '&#39;');
                 }
 
-                return `<button type="button" class="pos-search-item add-product${searchOos ? ' is-oos' : ''}"
+                return `<button type="button" class="pos-search-item add-product${isRentalActive ? ' rental-result' : searchOos ? ' is-oos' : ''}"
                         data-id="${product.id}"
                         data-name="${productNameAttr}"
                         data-price="${salePriceValue}"
@@ -18431,14 +18448,14 @@
                         <img src="${product.image}" alt="">
                     </span>
                     <span class="pos-search-item-body">
-                        <span class="pos-search-item-name" title="${productName}">${productName}</span>
+                        <span class="pos-search-item-name" title="${displayName}">${displayName}</span>
                     </span>
-                    <span class="pos-search-item-meta">
+                    ${isRentalActive ? '' : `<span class="pos-search-item-meta">
                         ${codeText ? '<span class="pos-search-item-code">' + codeText + '</span>' : ''}
                         ${wholesaleBadge}
                         ${gstBadge}
                         ${stockBadge}
-                    </span>
+                    </span>`}
                     <span class="pos-search-item-price">
                         ${window.escapePosSearchHtml(salePrice)}
                         ${mrpHtml}
@@ -18477,7 +18494,7 @@
                     </button>`
                     : '';
                 const createBtnHtml = `<button type="button" class="pos-search-create-product">
-                    <i class="fas fa-plus"></i> Create product (full details)
+                    <i class="fas fa-plus"></i> Create Product (Full Details)
                 </button>`;
                 const quickActionsHtml = `<div class="pos-search-quick-actions">${adhocBtnHtml}${createBtnHtml}</div>`;
 

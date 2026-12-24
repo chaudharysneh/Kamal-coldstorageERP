@@ -419,6 +419,9 @@
         #order-table .storage-balance:hover {text-decoration:underline!important}
         #order-table .storage-tools .storage-print {background:#192743!important;color:#fff!important;border-radius:6px;padding:7px 11px;white-space:nowrap}
         #order-table .storage-tools .storage-print:hover {background:#324c79!important}
+        #order-table .storage-tools .storage-scan {background:#ff9f43!important;color:#192743!important;border-radius:6px;padding:7px 11px;white-space:nowrap}
+        #order-table .storage-tools .storage-scan:hover {background:#ffb568!important}
+        #order-table .storage-scan i {color:inherit!important}
         #order-table .storage-print i {color:inherit!important}
         #order-table .storage-info {flex:none;display:inline-flex;align-items:center;justify-content:center;background:none;border:0;color:#506685;padding:2px;line-height:1}
         #order-table .storage-info:hover {color:#ad5100}
@@ -4621,7 +4624,7 @@
                 <a data-storage-open href="/storage-orders/${order.id}" class="storage-balance ${tone}" title="View stock and history">${status} &middot; ${left} left</a>
                 <div class="d-flex flex-wrap gap-1">
                     <a data-storage-open href="/storage-orders/${order.id}#print" class="storage-print"><i class="fas fa-qrcode" aria-hidden="true"></i>Print QR</a>
-                    <a data-storage-open href="/storage-orders/${order.id}" class="storage-print" title="Scan QR / Outward"><i class="fas fa-barcode" aria-hidden="true"></i>Scan</a>
+                    <a data-storage-open href="/storage-orders/${order.id}" class="storage-scan" title="Scan QR / Outward"><i class="fas fa-qrcode" aria-hidden="true"></i>Scan</a>
                 </div></div>`;
         }
 

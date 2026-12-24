@@ -183,6 +183,37 @@ const scan = document.querySelector('#scan'), message = document.querySelector('
 const reader = document.querySelector('#reader'), start = document.querySelector('#start');
 let orderPath = location.pathname;
 let busy = false, camera, ready = true;
+// Start loading the decoder before the operator opens the camera.
+const decoderUrl = 'https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js';
+if (start && !window.Html5Qrcode) {
+    const preload = document.createElement('link');
+    preload.rel = 'preload';
+    preload.as = 'script';
+    preload.href = decoderUrl;
+    document.head.append(preload);
+}
+const beepFile = reader ? fetch("{{ asset('beep.mp3') }}").then(r => r.arrayBuffer()).catch(() => null) : null;
+let soundContext, beepBuffer;
+function enableScanSound() {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    try {
+        if (!soundContext) {
+            soundContext = new Context();
+            beepBuffer = beepFile.then(data => data && soundContext.decodeAudioData(data)).catch(() => null);
+        }
+        if (soundContext.state === 'suspended') soundContext.resume().catch(() => {});
+    } catch { /* Scanning remains available without audio. */ }
+}
+function beepOnSuccess() {
+    beepBuffer?.then(buffer => {
+        if (!buffer || soundContext.state !== 'running') return;
+        const source = soundContext.createBufferSource();
+        source.buffer = buffer;
+        source.connect(soundContext.destination);
+        source.start();
+    });
+}
 let scanQueue = Promise.resolve();
 function queueScan(value) {
     if (busy) return;
@@ -232,29 +263,45 @@ async function addScan(raw) {
     if (batches.some(b=>b!==row && Number(b.querySelector('.qty')?.value)>0)) return notice('Confirm or clear the previous product first.');
     if (!qty.checkValidity()) return notice('Correct the quantity before scanning.');
     qty.value = Number(qty.value)+1;
+    beepOnSuccess();
     batches.forEach(b=>b.classList.toggle('active', b===row));
     preview(row);
     notice(row.querySelector('h2').textContent);
 }
-reader?.addEventListener('submit',event=>{event.preventDefault();queueScan(scan.value);scan.value='';scan.focus()});
+reader?.addEventListener('submit',event=>{event.preventDefault();enableScanSound();queueScan(scan.value);scan.value='';scan.focus()});
 start?.addEventListener('click',async()=>{
+    enableScanSound();
     if (camera?.isScanning) {
         ready=true; start.textContent='Camera active'; notice('Show one label.');return;
     }
     start.disabled=true;
+    start.textContent='Starting…';
     try {
         if (!window.Html5Qrcode) await new Promise((resolve,reject)=>{
             const script=document.createElement('script');
-            script.src='https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js';
-            script.onload=resolve;script.onerror=reject;document.head.append(script);
+            script.src=decoderUrl;
+            script.onload=resolve;
+            script.onerror=()=>{
+                const fallback=document.createElement('script');
+                fallback.src='https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+                fallback.onload=resolve;fallback.onerror=reject;document.head.append(fallback);
+            };
+            document.head.append(script);
         });
         camera=new Html5Qrcode('camera',{formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE]});
-        await camera.start({facingMode:'environment'},{fps:8},code=>{
+        const videoConstraints = {
+            facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30}
+        };
+        await camera.start({facingMode:'environment'},{fps:24,disableFlip:true,videoConstraints},code=>{
             if (!ready || busy) return;
             ready=false; start.textContent='Scan next bag'; queueScan(code);
         });
         if (ready) start.textContent='Camera active';
-    } catch {notice('Camera unavailable. Use HTTPS or localhost and allow camera access, or use a USB scanner.')}
+        const track = document.querySelector('#camera video')?.srcObject?.getVideoTracks()[0];
+        if (track?.getCapabilities?.()?.focusMode?.includes('continuous')) {
+            track.applyConstraints({...videoConstraints,advanced:[{focusMode:'continuous'}]}).catch(() => {});
+        }
+    } catch {start.textContent='Camera';notice('Camera unavailable. Use HTTPS or localhost and allow camera access, or use a USB scanner.')}
     finally {start.disabled=false}
 });
 // Browsers may defer the first print until page load and return from print() early.

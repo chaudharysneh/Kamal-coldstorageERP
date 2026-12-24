@@ -92,6 +92,7 @@ main{display:none}body{background:white;color:black}#labels{display:block}
     <output id="scan-count" aria-live="polite" aria-atomic="true">Scanned: 0</output>
 </div></form>
 <div id="camera"></div><p role="status" id="message"></p>
+<audio id="scan-beep" preload="auto" playsinline src="data:audio/wav;base64,{{ base64_encode(file_get_contents(public_path('rental-scan-beep.wav'))) }}"></audio>
 <small id="sound-warning" role="status" hidden>Scan sound unavailable. Allow sound for this site.</small>
 </section>
 @endif
@@ -193,40 +194,22 @@ if (start && !window.Html5Qrcode) {
     preload.href = decoderUrl;
     document.head.append(preload);
 }
-const scanAudio = reader ? new Audio('/beep.mp3') : null;
-const beepFile = reader ? fetch(scanAudio.src).then(r => r.arrayBuffer()).catch(() => null) : null;
-let soundContext, beepBuffer;
-function enableScanSound() {
-    const Context = window.AudioContext || window.webkitAudioContext;
-    if (!Context) return;
+// Unlock playback on the camera tap without sounding a scan.
+const scanAudio = document.querySelector('#scan-beep');
+const soundWarning = document.querySelector('#sound-warning');
+function beepOnRead() {
+    if (!scanAudio) return;
+    soundWarning.hidden = true;
     try {
-        if (!soundContext) {
-            soundContext = new Context();
-            beepBuffer = beepFile.then(data => data && soundContext.decodeAudioData(data)).catch(() => null);
-        }
-        if (soundContext.state !== 'running') soundContext.resume().catch(() => {});
-    } catch { /* Scanning remains available without audio. */ }
-}
-async function beepOnRead() {
-    const warning = document.querySelector('#sound-warning');
-    warning.hidden = true;
-    try {
-        const buffer = await beepBuffer;
-        if (!buffer || soundContext.state !== 'running') {
-            scanAudio.currentTime = 0;
-            await scanAudio.play();
-            return;
-        }
-        const source = soundContext.createBufferSource();
-        source.buffer = buffer;
-        source.connect(soundContext.destination);
-        source.start();
+        scanAudio.muted = false;
+        scanAudio.currentTime = 0;
+        scanAudio.play()?.catch(error => {
+            if (error.name !== 'AbortError') soundWarning.hidden = false;
+        });
     } catch {
-        warning.hidden = false;
+        soundWarning.hidden = false;
     }
 }
-reader?.addEventListener('pointerdown', enableScanSound);
-scan?.addEventListener('keydown', enableScanSound);
 let scanQueue = Promise.resolve();
 function queueScan(value) {
     if (busy) return;
@@ -282,12 +265,17 @@ async function addScan(raw) {
     preview(row);
     notice(row.querySelector('h2').textContent);
 }
-reader?.addEventListener('submit',event=>{event.preventDefault();enableScanSound();queueScan(scan.value);scan.value='';scan.focus()});
+reader?.addEventListener('submit',event=>{event.preventDefault();queueScan(scan.value);scan.value='';scan.focus()});
 start?.addEventListener('click',async()=>{
-    enableScanSound();
     if (camera?.isScanning) {
         ready=true; start.textContent='Camera active'; notice('Show one label.');return;
     }
+    scanAudio.muted = true;
+    scanAudio.play()?.then(() => {
+        if (!scanAudio.muted) return;
+        scanAudio.pause();
+        scanAudio.currentTime = 0;
+    }).catch(() => {});
     start.disabled=true;
     start.textContent='Starting…';
     try {

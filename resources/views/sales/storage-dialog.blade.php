@@ -25,7 +25,7 @@
         <span id="storageDialogTitle">Scan QR / Outward</span>
         <button type="button" aria-label="Close scanner">&times;</button>
     </div>
-    <iframe title="Storage scan, stock and outward history" allow="camera 'self'"></iframe>
+    <iframe title="Storage scan, stock and outward history" allow="camera 'self'; autoplay 'self'"></iframe>
 </dialog>
 <script>
 (() => {

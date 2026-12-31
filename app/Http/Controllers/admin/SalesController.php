@@ -1473,7 +1473,7 @@ class SalesController extends Controller
                     $qty = (float) $labour->qty;
                     $price = (float) $labour->price;
                     $btItems[] = [
-                        'name' => (string) ($labour->labourItem->item_name ?? 'Labour'),
+                        'name' => trim(($labour->labourItem->item_name ?? 'Labour').' '.$sales->labourLabel('')),
                         'qty' => $qty,
                         'unit' => '',
                         'price' => $price,
@@ -1604,7 +1604,7 @@ class SalesController extends Controller
             $totalQty += $qty;
             $items[] = [
                 'no' => ++$serial,
-                'name' => (string) ($labour->labourItem->item_name ?? 'Labour'),
+                'name' => trim(($labour->labourItem->item_name ?? 'Labour').' '.$sales->labourLabel('')),
                 'qty' => $fmtQty($qty),
                 'mrp' => '',
                 'sp' => $money($labour->price),

@@ -151,7 +151,29 @@ class Order extends Model
     {
         return $this->hasMany(Delivery::class, 'order_id', 'id');
     }
-   public function labour_items()
+    public function outwardRentalItems()
+    {
+        if (!$this->storage_outward_id) {
+            return collect();
+        }
+
+        $movement = RentalReturn::where('branch_id', $this->branch_id)
+            ->with('items.orderItem.product')->find($this->storage_outward_id);
+
+        return $movement ? $movement->items->filter(fn ($item) =>
+            $item->orderItem && $item->orderItem->order_id == $movement->order_id
+        ) : collect();
+    }
+
+    public function labourLabel(string $fallback = 'Labour Charge'): string
+    {
+        if ($this->storage_outward_id) {
+            return 'Labour Charges Outward';
+        }
+        return $this->storage_reference ? 'Labour Charges Inward' : $fallback;
+    }
+
+    public function labour_items()
     {
         return $this->hasMany(Sales_Labour_Items::class, 'order_id', 'id');
     }

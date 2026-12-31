@@ -564,7 +564,7 @@
                     </div>
                     @if ($extraInvoices->isNotEmpty())
                         <details class="mt-3 border-top pt-2">
-                            <summary class="fw-semibold" style="cursor:pointer">Extra rent invoices ({{ $extraInvoices->count() }})</summary>
+                            <summary class="fw-semibold" style="cursor:pointer">Outward invoices ({{ $extraInvoices->count() }})</summary>
                             @foreach ($extraInvoices as $invoice)
                                 <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
                                     <a class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener"
@@ -750,7 +750,7 @@
                                         </li>
 
                                         <li class="laborcharge" @if ($labourSubTotal <= 0) style="display:none;" @endif>
-                                            <h4>Labour Charge</h4>
+                                            <h4>{{ $sales->labourLabel() }}</h4>
                                             <h5 id="labourChargeText">{{ formatCurrency($labourSubTotal, $setting->currency_symbol ?? '₹', $setting->currency_position ?? 'left') }}</h5>
                                         </li>
 

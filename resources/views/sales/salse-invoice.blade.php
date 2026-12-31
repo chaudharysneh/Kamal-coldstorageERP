@@ -487,7 +487,7 @@
                                         </li>
 
                                         <li class="laborcharge" @if ($labourSubTotal <= 0) style="display:none;" @endif>
-                                            <h4>Labour Charge</h4>
+                                            <h4>{{ $sales->labourLabel() }}</h4>
                                             <h5 id="labourChargeText">
                                                 {{ formatCurrency($labourSubTotal, $setting->currency_symbol ?? '₹', $setting->currency_position ?? 'left') }}
                                             </h5>

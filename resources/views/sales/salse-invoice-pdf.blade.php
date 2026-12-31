@@ -619,9 +619,47 @@
             $ipTotalQty = 0;
             $ipSaved = 0;
         @endphp
+        @php
+            $outwardItems = $sales->storage_outward_id ? $sales->outwardRentalItems() : collect();
+            $originalRent = 0;
+        @endphp
+        @if($outwardItems->isNotEmpty())
+            <h4 class="text-center">RENTAL CHARGES ALREADY BILLED ON ORIGINAL INVOICE</h4>
+            <table class="table-bordered ip-items" style="width:100%;border-collapse:collapse;font-size:10px;margin:5px 0;">
+                <thead>
+                    <tr style="background-color:{{ $ipColor }};color:#fff;">
+                        <th>Product</th><th>Outward Qty</th><th>Rental dates</th>
+                        <th>Duration</th><th>Rate</th><th>Rent for outward qty</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($outwardItems as $movementItem)
+                        @php
+                            $line = $movementItem->orderItem;
+                            $qty = (int) $movementItem->qty_returned;
+                            $period = $line->rent_period ?: 'day';
+                            $lineRent = round($qty * $line->price * $line->rent_value, 2);
+                            $originalRent += $lineRent;
+                        @endphp
+                        <tr style="text-align:center;">
+                            <td>{{ $line->product->name ?? 'Product #'.$line->product_id }}</td>
+                            <td>{{ $qty }}</td>
+                            <td>{{ \Carbon\Carbon::parse($line->rent_start_at)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($line->rent_end_at)->format('d/m/Y') }}</td>
+                            <td>{{ (float) $line->rent_value }} {{ \Illuminate\Support\Str::plural($period, (float) $line->rent_value) }}</td>
+                            <td>{{ $ipMoney($line->price) }} / {{ $period }}</td>
+                            <td>{{ $ipMoney($lineRent) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            <div style="font-size:10px;">Base rent before discounts and taxes. Excluded from this invoice total.</div>
+        @endif
+        @if($outwardItems->isEmpty() || count($orderItems))
         <div class="text-center">
             <h4 style="text-transform: uppercase;">
-                @if($isQuotation)
+                @if($sales->storage_outward_id)
+                    Extra rental charges
+                @elseif($isQuotation)
                     Quotation
                 @elseif($isAdvanceReceipt)
                     Advance Receipt
@@ -870,6 +908,7 @@
             @endif
         </table>
 
+        @endif
         @if (!empty($ip['show_tax_details']) && !empty($ipTaxSummary))
             <table class="table-bordered ip-items" style="width: 60%; border-collapse: collapse; font-size: 9px; margin: 4px 0 6px 0;">
                 <thead>
@@ -998,7 +1037,7 @@
                 @if( isset($labourItems) && $labourItems->isNotEmpty())
 
                 <div class="text-center">
-                    <h4 style="text-transform: uppercase;">Labour Items</h4>
+                    <h4 style="text-transform: uppercase;">{{ $sales->labourLabel('Labour Items') }}</h4>
                 </div>
 
                 <table class="table-bordered"
@@ -1010,6 +1049,7 @@
                             <th style="padding:3px; text-align:left;">Labour Name</th>
                             <th style="width:8%; padding:3px; text-align:center;">Qty</th>
                             <th style="padding:3px; text-align:center;">Price</th>
+                            <th style="padding:3px; text-align:center;">Total</th>
                         </tr>
                     </thead>
 
@@ -1029,12 +1069,25 @@
                             <td style="text-align:center;">
                                 {{ $ipMoney($labour->price ?? 0) }}
                             </td>
+                            <td style="text-align:center;">{{ $ipMoney($labour->qty * $labour->price) }}</td>
                         </tr>
                         @endforeach
+                        <tr style="font-size:10px;font-weight:bold;">
+                            <td colspan="4" style="text-align:right;padding:3px;">Total Labour Charges</td>
+                            <td style="text-align:center;">{{ $ipMoney($labourItems->sum(fn ($row) => $row->qty * $row->price)) }}</td>
+                        </tr>
                     </tbody>
 
                 </table>
 
+                @if($outwardItems->isNotEmpty())
+                    <div style="text-align:right;font-size:11px;">
+                        <strong>Total for outward qty (original base rent + outward invoice):
+                            {{ $ipMoney($originalRent) }} + {{ $ipMoney($sales->total_amount) }} = {{ $ipMoney($originalRent + $sales->total_amount) }}
+                        </strong><br>
+                        Original rent was billed separately. This invoice total: {{ $ipMoney($sales->total_amount) }}
+                    </div>
+                @endif
                 @endif
 
 
@@ -1409,7 +1462,7 @@
 
                         @if($labourTotal > 0)
                             <tr>
-                                <td style="padding: 0 0 3px 0;">Labour Charge :</td>
+                                <td style="padding: 0 0 3px 0;">{{ $sales->labourLabel() }} :</td>
                                 <td style="text-align: right; padding: 0 0 3px 0;">
                                     {{ $ipMoney($labourTotal, $setting) }}
                                 </td>

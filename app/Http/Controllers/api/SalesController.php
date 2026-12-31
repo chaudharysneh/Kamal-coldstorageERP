@@ -2265,6 +2265,12 @@ class SalesController extends Controller
                     );
                 }
                 $request->merge(['items' => $items]);
+                if ($request->filled('labour_items')) {
+                    $bags = array_sum(array_column($items, 'quantity'));
+                    $request->merge(['labour_items' => array_map(
+                        fn ($row) => array_replace($row, ['qty' => $bags]), $request->labour_items
+                    )]);
+                }
             }
             $isTdsEnabled = (bool) ($branchSetting->tds_apply ?? false);
 
@@ -4860,6 +4866,11 @@ public function update_sale(Request $request)
         $discountAmount = ($afterItemDiscountBase * $billDiscountPercent) / 100;
 
         // Add labour subtotal
+        if ($isRental && $request->filled('labour_item_ids')) {
+            $request->merge(['labour_qtys' => array_fill_keys(
+                array_keys($request->labour_item_ids), array_sum($request->quantities)
+            )]);
+        }
         $labourSubtotal = 0;
         if ($request->has('labour_item_ids')) {
             foreach ($request->labour_item_ids as $index => $labourItemId) {

@@ -57,7 +57,17 @@ final class StorageOutwardBilling
         ];
     }
 
-    public static function invoice(Order $source, RentalReturn $outward, array $charges, float $total): Order
+    public static function labour(Order $source, int $quantity): array
+    {
+        return $source->labour_items->map(fn ($item) => [
+            'user_id' => $source->user_id,
+            'labour_item_id' => $item->labour_item_id,
+            'qty' => $quantity,
+            'price' => $item->price,
+        ])->all();
+    }
+
+    public static function invoice(Order $source, RentalReturn $outward, array $charges, float $total, array $labour): Order
     {
         $common = ['branch_id' => $source->branch_id, 'user_id' => $source->user_id, 'created_by' => $outward->returned_by];
         $bill = Order::create($common + [
@@ -67,11 +77,12 @@ final class StorageOutwardBilling
             'quotation_status' => 'rental', 'rental_status' => 'rental', 'return_status' => 'fully_returned',
             'payment_method' => 'pending', 'payment_status' => 'pending',
             'total_amount' => $total, 'remaining_amount' => $total,
-            'remarks' => 'Extra storage rent for '.$source->order_number.' through '.$outward->outward_at,
+            'remarks' => 'Storage outward for '.$source->order_number.' through '.$outward->outward_at,
         ]);
         foreach ($charges as $charge) {
             $bill->orderItems()->create($common + $charge);
         }
+        $bill->labour_items()->createMany($labour);
         return $bill;
     }
 }

@@ -1853,9 +1853,8 @@
                     {{-- <a href="{{ route('sales.import') }}" class="btn btn-sm btn-added me-2">
                         <i class="fas fa-file-import me-1"></i> Import
                     </a> --}}
-                    <a href="{{ route('sales.add', ['sale_type' => 'sales']) }}" class="btn btn-sm btn-added"><img
-                            src="{{ env('ImagePath') . 'admin/assets/img/icons/plus.svg' }}" alt="img" class="me-1">New
-                        Sales</a>
+                    <a href="{{ route('sales.add', ['sale_type' => 'rental']) }}" class="btn btn-sm btn-added"><img
+                            src="{{ env('ImagePath') . 'admin/assets/img/icons/plus.svg' }}" alt="img" class="me-1">New Rental</a>
                 @endif
             </div>
         </div>
@@ -4623,7 +4622,7 @@
             return `<div class="storage-tools">
                 <a data-storage-open href="/storage-orders/${order.id}" class="storage-balance ${tone}" title="View stock and history">${status} &middot; ${left} left</a>
                 <div class="d-flex flex-wrap gap-1">
-                    <a data-storage-open href="/storage-orders/${order.id}#print" class="storage-print"><i class="fas fa-qrcode" aria-hidden="true"></i>Print QR</a>
+                    <a target="_blank" rel="noopener" href="/storage-orders/${order.id}/labels.pdf" class="storage-print"><i class="fas fa-qrcode" aria-hidden="true"></i>Print QR</a>
                     <a data-storage-open href="/storage-orders/${order.id}" class="storage-scan" title="Scan QR / Outward"><i class="fas fa-qrcode" aria-hidden="true"></i>Scan</a>
                 </div></div>`;
         }
@@ -4634,9 +4633,9 @@
 
             @if (app('hasPermission')(2, 'view'))
             if (order.storage_reference) {
-                menuItems += `<a data-storage-open class="dropdown-item" href="/storage-orders/${order.id}#print">Print QR</a>
-                    <a data-storage-open class="dropdown-item" href="/storage-orders/${order.id}">Scan QR / Outward</a>
-                    <a data-storage-open class="dropdown-item" href="/storage-orders/${order.id}#history">View History</a>`;
+                menuItems += `<a target="_blank" rel="noopener" class="dropdown-item" href="/storage-orders/${order.id}/labels.pdf"><i class="fas fa-print" aria-hidden="true"></i><span>Print QR</span></a>
+                    <a data-storage-open class="dropdown-item" href="/storage-orders/${order.id}"><i class="fas fa-qrcode" aria-hidden="true"></i><span>Scan QR / Outward</span></a>
+                    <a data-storage-open class="dropdown-item" href="/storage-orders/${order.id}#history"><i class="fas fa-clipboard-list" aria-hidden="true"></i><span>View History</span></a>`;
             }
                 if (parseFloat(order.remaining_amount || 0) > 0 && status === 'sales') {
                     menuItems += `<a href="javascript:void(0);" class="dropdown-item make-payment-btn"
@@ -4676,10 +4675,6 @@
                     <i class="fas fa-eye"></i><span>View</span>
                 </a>`;
 
-                menuItems += `<a class="dropdown-item" href="${buildTicketCreateUrl(order)}">
-                    <i class="fas fa-ticket-alt"></i><span>Raise Ticket</span>
-                </a>`;
-
                 if (status === 'sales' && isDeliveryOrder(order)) {
                     menuItems += `<a class="dropdown-item deliver-order" href="/sales/delivery/${order.id}" data-id="${order.id}">
                         <i class="fas fa-truck"></i><span>Delivery</span>
@@ -4696,14 +4691,6 @@
             @endif
 
             @if (app('hasPermission')(2, 'view'))
-                menuItems += `<a class="dropdown-item" href="/sales-invoice/${order.id}">
-                    <i class="fas fa-file-invoice"></i><span>Invoice</span>
-                </a>`;
-
-                menuItems += `<a class="dropdown-item" href="javascript:void(0);" onclick="openSalesInvoicePrintModal(${order.id});">
-                    <i class="fas fa-print"></i><span>Print Invoice</span>
-                </a>`;
-
                 menuItems += `<a class="dropdown-item send-sales-whatsapp" href="javascript:void(0);" data-id="${order.id}">
                     <i class="fab fa-whatsapp"></i><span>Send WhatsApp</span>
                 </a>`;
@@ -4716,12 +4703,6 @@
                     </a>`;
                 }
             @endif
-
-            if (typeof isEinvoiceEnabled !== 'undefined' && isEinvoiceEnabled == 0) {
-                menuItems += `<a class="dropdown-item" href="javascript:void(0);" onclick="openQrUploadModal('${order.id}')">
-                    <i class="fas fa-qrcode"></i><span>Upload QR</span>
-                </a>`;
-            }
 
             if (userRole !== 'sales-manager' && userRole !== 'purchase-manager' && userRole !== 'inventory-manager') {
                 @if (app('hasPermission')(2, 'delete'))

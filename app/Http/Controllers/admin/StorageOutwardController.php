@@ -119,7 +119,6 @@ class StorageOutwardController extends Controller
                 'name' => $lines->first()->product->name ?? 'Product #'.$product,
                 'start' => $lines->min('rent_start_at'), 'end' => $lines->max('rent_end_at'),
                 'used' => $used,
-                'qr' => base64_encode((new DNS2D)->getBarcodeSVG($this->label($code, 1), 'QRCODE,M', 4, 4)),
                 'history' => $history,
             ];
         }

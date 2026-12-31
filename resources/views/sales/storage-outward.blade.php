@@ -26,6 +26,7 @@ section.active{border-color:#ed922f;box-shadow:0 0 0 2px #ffdfbd}
 .metrics{display:grid;grid-template-columns:repeat(3,1fr);background:#f3f6fa;margin:14px 0;border-radius:10px}
 .metrics div{padding:12px}.metrics b{display:block;font-size:22px}.metrics div:last-child{color:#087454}
 .controls{margin:16px 0}.qty{width:100px}details{border-top:1px solid #e1e6ee;padding-top:12px;overflow:auto}
+.qty:disabled{background:#edf0f5;color:#46536a;opacity:1;cursor:not-allowed}
 summary{cursor:pointer;font-weight:600}table{width:100%;text-align:left;border-collapse:collapse;font-size:14px;white-space:nowrap}
 td,th{padding:10px;border-bottom:1px solid #eee}.preview{width:92px;height:92px;padding:8px}.grow{flex:1;min-width:160px}
 #labels{display:none} @page{size:A4 portrait;margin:8mm}
@@ -101,7 +102,7 @@ main{display:none}body{background:white;color:black}#labels{display:block}
     $period = collect([$batch['start'], $batch['end']])->filter()->map(fn($d) => \Carbon\Carbon::parse($d)->format('d/m/Y'))->implode(' - ');
     $left = $batch['remaining'];
 @endphp
-<section class="batch" id="product-{{ $batch['id'] }}" data-product="{{ $batch['id'] }}" data-code="{{ $batch['code'] }}" data-left="{{ $left }}" data-total="{{ $batch['total'] }}">
+<section class="batch" id="product-{{ $batch['id'] }}" data-product="{{ $batch['id'] }}" data-code="{{ $batch['code'] }}" data-used="{{ json_encode($batch['used']) }}" data-left="{{ $left }}" data-total="{{ $batch['total'] }}">
 <div class="row">
 <img class="preview" alt="Product QR" src="data:image/svg+xml;base64,{{ $batch['qr'] }}">
 <div class="grow"><h2>{{ $batch['name'] }}</h2><p class="muted">{{ $period }}</p></div>
@@ -110,7 +111,7 @@ main{display:none}body{background:white;color:black}#labels{display:block}
 </div>
 <div class="metrics"><div>Inward<b>{{ $batch['total'] }}</b></div><div>Outward<b>{{ $batch['total'] - $left }}</b></div><div>Remaining<b>{{ $left }}</b></div></div>
 @if($left && app('hasPermission')(2, 'edit'))
-<div class="controls"><label>Outward qty <input class="qty" type="number" min="0" max="{{ $left }}" step="1" value="0"></label>
+<div class="controls"><label>Outward qty <input class="qty" disabled type="number" min="0" max="{{ $left }}" step="1" value="0"></label>
 <button class="clear">Clear</button>
 <label>Outward date &amp; time (IST) <input class="outward-at" type="datetime-local" required value="{{ now('Asia/Kolkata')->format('Y-m-d\TH:i') }}"></label>
 <button class="confirm primary">Confirm Outward</button><span class="after"></span></div>
@@ -231,20 +232,27 @@ function preview(row) {
         ? 'Scanned: ' + input.value + ' / ' + current.dataset.left
         : 'Scanned: 0';
 }
+const pending = new Set();
+let lastDuplicate = '';
+function matchesLabel(row, match) {
+    const serial = Number(match[2]);
+    return row.dataset.code === match[1] && serial > 0 && serial <= Number(row.dataset.total)
+        && String(serial).padStart(2, '0') === match[2];
+}
 async function addScan(raw) {
     if (busy) return;
     const code = raw.trim();
-    const match = /^CS:(\d+):(\d+):[a-f0-9-]{36}$/.exec(code);
+    const match = /^(CS:\d+:\d+:[a-f0-9-]{36}):(\d{2,10})$/.exec(code);
     if (!match) return notice('Invalid storage label.');
     if (!batches.length) {
         notice('Loading storage order...');
         try {
-            const path = '/storage-orders/' + match[1];
+            const path = '/storage-orders/' + match[1].split(':')[1];
             const response = await fetch(path, {cache:'no-store'});
             if (!response.ok || response.redirected) throw new Error('Order unavailable. Check your branch and sign-in.');
             const page = new DOMParser().parseFromString(await response.text(), 'text/html');
             const rows = [...page.querySelectorAll('.batch')];
-            if (!rows.some(row => row.dataset.code === code)) throw new Error('This label does not match the order.');
+            if (!rows.some(row => matchesLabel(row, match))) throw new Error('This label does not match the order.');
             document.querySelector('header').replaceWith(page.querySelector('header'));
             document.querySelector('main').append(...rows);
             batches = rows;
@@ -254,13 +262,20 @@ async function addScan(raw) {
             return notice(error.message);
         }
     }
-    const row = batches.find(b=>b.dataset.code === code);
+    const row = batches.find(b=>matchesLabel(b, match));
     if (!row) return notice('This QR belongs to a different order or product.');
+    if (pending.has(code) || row.used.has(Number(match[2]))) {
+        notice(lastDuplicate === code ? 'Try a different QR.' : 'Already scanned. Try again.');
+        lastDuplicate = code;
+        return;
+    }
     const qty = row.querySelector('.qty');
     if (!qty || Number(qty.value) >= Number(row.dataset.left)) return notice('No more stock available for this product.');
     if (batches.some(b=>b!==row && Number(b.querySelector('.qty')?.value)>0)) return notice('Confirm or clear the previous product first.');
     if (!qty.checkValidity()) return notice('Correct the quantity before scanning.');
-    qty.value = Number(qty.value)+1;
+    pending.add(code);
+    lastDuplicate = '';
+    qty.value = pending.size;
     batches.forEach(b=>b.classList.toggle('active', b===row));
     preview(row);
     notice(row.querySelector('h2').textContent);
@@ -320,16 +335,33 @@ async function printRows(rows) {
         if (!await showReview('Print QR labels','Print labels '+first+' to '+last+' of '+total+'?', 'Print')) return;
     }
     labels.replaceChildren();
-    let n=0, sheet, offset=0;
-    for (const row of rows) {
-        const end=offset+Number(row.dataset.total);
-        for (let i=Math.max(first,offset+1);i<=Math.min(last,end);i++) {
-            if(n++%18===0){sheet=document.createElement('div');sheet.className='sheet';labels.append(sheet)}
-            sheet.append(row.querySelector('template').content.cloneNode(true));
-        }
-        offset=end;
-    }
+    const buttons = document.querySelectorAll('#printAll, .print');
+    buttons.forEach(button => button.disabled = true);
     try {
+        let n=0, sheet, offset=0;
+        for (const row of rows) {
+            const end = offset + Number(row.dataset.total);
+            const limit = Math.min(last, end);
+            for (let i=Math.max(first, offset+1); i<=limit; i+=50) {
+                const count = Math.min(50, limit-i+1);
+                const params = new URLSearchParams({product:row.dataset.product, first:i-offset, count});
+                const response = await fetch(orderPath+'?'+params, {cache:'no-store'});
+                if (!response.ok) throw new Error();
+                const images = await response.json();
+                if (images.length !== count) throw new Error();
+                for (const image of images) {
+                    if (n++ % 18 === 0) {
+                        sheet = document.createElement('div');
+                        sheet.className = 'sheet';
+                        labels.append(sheet);
+                    }
+                    const label = row.querySelector('template').content.cloneNode(true);
+                    label.querySelector('img').src = 'data:image/png;base64,' + image;
+                    sheet.append(label);
+                }
+            }
+            offset = end;
+        }
         if (document.readyState !== 'complete') {
             await new Promise(resolve => window.addEventListener('load', resolve, {once:true}));
         }
@@ -339,17 +371,20 @@ async function printRows(rows) {
     } catch {
         labels.replaceChildren();
         await showReview('Unable to print', 'QR images could not load. Please retry.');
+    } finally {
+        buttons.forEach(button => button.disabled = false);
     }
 }
 function bindOrder() {
 document.querySelector('#printAll')?.addEventListener('click',()=>printRows(batches));
 for (const row of batches) {
+    row.used = new Set(JSON.parse(row.dataset.used));
     row.querySelector('.print').onclick=()=>printRows([row]);
     const qty=row.querySelector('.qty');
     if (!qty) continue;
     preview(row);
-    qty.oninput=()=>preview(row);
-    row.querySelector('.clear').onclick=()=>{qty.value=0;preview(row);notice('');scan.focus()};
+
+    row.querySelector('.clear').onclick=()=>{if (busy) return; if (Number(qty.value)) pending.clear(); lastDuplicate="";qty.value=0;preview(row);notice('');scan.focus()};
     row.querySelector('.confirm').onclick=async()=>{
         if (busy || !qty.checkValidity() || Number(qty.value)<1) return;
         if (batches.some(b=>b!==row && Number(b.querySelector('.qty')?.value)>0)) return notice('Clear other product counts before confirming.');
@@ -357,7 +392,7 @@ for (const row of batches) {
         const customer = document.querySelector('h1').textContent;
         const date = row.querySelector('.outward-at');
         if (!date.reportValidity()) return;
-        const payload = {code:row.dataset.code, product:row.dataset.product, quantity:count,
+        const payload = {labels:[...pending], product:row.dataset.product, quantity:count,
             remaining:row.dataset.left, outward_at:date.value};
         const send = async fields => {
             const response = await fetch(orderPath, {method:'POST', headers:{

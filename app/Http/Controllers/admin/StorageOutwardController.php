@@ -38,9 +38,29 @@ class StorageOutwardController extends Controller
         return "CS:{$order->id}:{$product}:{$order->storage_reference}";
     }
 
+    private function label(string $prefix, int $serial): string
+    {
+        return sprintf('%s:%02d', $prefix, $serial);
+    }
+
     public function show(Request $request, int $id)
     {
         $order = $this->findOrder($request, $id);
+        if ($request->has('first')) {
+            $range = $request->validate([
+                'product' => 'required|integer|min:1',
+                'first' => 'required|integer|min:1',
+                'count' => 'required|integer|min:1|max:50',
+            ]);
+            $last = $range['first'] + $range['count'] - 1;
+            abort_if($last > $order->orderItems()->where('product_id', $range['product'])->sum('quantity'), 422);
+            $prefix = $this->code($order, $range['product']);
+            $images = [];
+            for ($i = $range['first']; $i <= $last; $i++) {
+                $images[] = (new DNS2D)->getBarcodePNG($this->label($prefix, $i), 'QRCODE,M', 5, 5);
+            }
+            return response()->json($images)->header('Cache-Control', 'private, no-store');
+        }
         $order->load(['user', 'creator', 'orderItems.product']);
         $returns = RentalReturn::with('items')->where('order_id', $id)->orderBy('id')->get();
         $invoices = Order::whereIn('storage_outward_id', $returns->pluck('id'))
@@ -51,11 +71,14 @@ class StorageOutwardController extends Controller
             $code = $this->code($order, $product);
             $total = (int) $lines->sum('quantity');
             $remaining = $total;
-            $history = [];
+            $history = $used = [];
             foreach ($returns as $return) {
                 $qty = (int) $return->items->where('product_id', $product)->sum('qty_returned');
                 if (!$qty) continue;
                 $remaining -= $qty;
+                foreach ($return->storage_labels ?? [] as $label) {
+                    $used[] = (int) substr($label, strlen($code) + 1);
+                }
                 $at = $return->outward_at ? Carbon::parse($return->outward_at, 'Asia/Kolkata') : $return->created_at;
                 $history[] = [$at, $qty, $remaining, $staff[$return->returned_by] ?? 'Staff #'.$return->returned_by,
                     $invoices->get($return->id)];
@@ -64,7 +87,8 @@ class StorageOutwardController extends Controller
                 'id' => $product, 'code' => $code, 'total' => $total, 'remaining' => $remaining,
                 'name' => $lines->first()->product->name ?? 'Product #'.$product,
                 'start' => $lines->min('rent_start_at'), 'end' => $lines->max('rent_end_at'),
-                'qr' => base64_encode((new DNS2D)->getBarcodeSVG($code, 'QRCODE,M', 4, 4)),
+                'used' => $used,
+                'qr' => base64_encode((new DNS2D)->getBarcodeSVG($this->label($code, 1), 'QRCODE,M', 4, 4)),
                 'history' => $history,
             ];
         }
@@ -81,15 +105,34 @@ class StorageOutwardController extends Controller
             'preview' => 'required|boolean',
             'confirmed_total' => 'required_if:preview,false|numeric|min:0',
             'product' => 'required|integer|min:1', 'quantity' => 'required|integer|min:1|max:2147483647',
-            'remaining' => 'required|integer|min:1', 'code' => 'required|string|max:120',
+            'remaining' => 'required|integer|min:1',
+            'labels' => 'required|array|min:1',
+            'labels.*' => 'required|string|max:120',
         ]);
 
         return DB::transaction(function () use ($request, $id, $data) {
             $order = $this->findOrder($request, $id, true);
-            abort_unless($data['code'] === $this->code($order, $data['product']), 422, 'Wrong storage label.');
             $lines = $order->orderItems()->orderBy('id')->lockForUpdate()->get();
             $batch = $lines->where('product_id', $data['product']);
             abort_if($batch->isEmpty(), 404);
+            $prefix = $this->code($order, $data['product']);
+            $totalBags = (int) $batch->sum('quantity');
+            $labels = array_values($data['labels']);
+            abort_if(count($labels) !== (int) $data['quantity'], 422, 'Scan each bag separately.');
+            $seen = [];
+            foreach ($labels as $label) {
+                $serial = (int) substr($label, strlen($prefix) + 1);
+                abort_if($serial < 1 || $serial > $totalBags || $label !== $this->label($prefix, $serial),
+                    422, 'Wrong storage label.');
+                abort_if(isset($seen[$label]), 422, 'Already scanned. Try a different QR.');
+                $seen[$label] = true;
+            }
+            // Read current committed labels after acquiring the order lock.
+            $previous = RentalReturn::where('order_id', $id)->whereNotNull('storage_labels')
+                ->lockForUpdate()->get(['storage_labels']);
+            foreach ($previous as $movement) {
+                abort_if(array_intersect($labels, $movement->storage_labels), 409, 'Already scanned. Try a different QR.');
+            }
             $balance = fn ($row) => (int) $row->quantity - (int) $row->rental_quantity;
             $remaining = $batch->sum($balance);
             abort_if($remaining !== (int) $data['remaining'], 409, 'Balance changed. Reload before confirming.');
@@ -115,12 +158,14 @@ class StorageOutwardController extends Controller
             }
             abort_if(!isset($data['confirmed_total']) || (float) $data['confirmed_total'] !== $total,
                 409, 'Extra rent changed. Please review and confirm again.');
-            $return = RentalReturn::create([
+            $return = new RentalReturn([
                 'order_id' => $order->id, 'branch_id' => $order->branch_id,
                 'returned_by' => $request->user()->id, 'return_date' => $at->toDateString(),
                 'outward_at' => $at->toDateTimeString(),
                 'remarks' => 'Cold storage outward', 'is_full_return' => $complete,
             ]);
+            $return->storage_labels = $labels;
+            $return->save();
             // A product may occupy more than one rate or variant line on the same bill.
             foreach ($allocations as [$line, $take]) {
                 $return->items()->create([

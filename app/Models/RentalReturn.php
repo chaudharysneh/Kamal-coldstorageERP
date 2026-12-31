@@ -11,6 +11,8 @@ class RentalReturn extends Model
 
     protected $table = 'rental_returns';
 
+    protected $casts = ['storage_labels' => 'array'];
+
     protected $fillable = [
         'order_id',
         'branch_id',

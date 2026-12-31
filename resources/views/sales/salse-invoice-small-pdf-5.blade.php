@@ -356,7 +356,7 @@
                         @if (!empty($inv['show_serial']))
                             <td class="w-5">{{ count($orderItems) + $l_index + 1 }}</td>
                         @endif
-                        <td class="w-45">{{ $labour->labourItem->item_name }} (Labour)</td>
+                        <td class="w-45">{{ $labour->labourItem->item_name ?? 'Labour' }} ({{ $sales->labourLabel('Labour') }})</td>
                         @if (!empty($inv['show_item_qty']))
                             <td class="w-15 text-center">{{ $labour->qty }}</td>
                         @endif

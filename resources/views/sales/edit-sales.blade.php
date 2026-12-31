@@ -3943,7 +3943,14 @@ $(document).on('blur', '#tds-percentage-input', function() {
                                 `${formatCurrency(afterDiscount)}`;
                             $('#after-discount-display').text(subtotalFormulaText);
 
-                            // Calculate labour cost
+                            // Rental labour follows the edited inward quantity.
+                            if ($('.rentalToggle').is(':checked')) {
+                                const bags = $('#product-table-body tr[data-product-id] .quantity-input')
+                                    .toArray().reduce((sum, input) => sum + Number(input.value || 0), 0);
+                                $('.labour-item-row .labour-qty').val(bags).prop('readOnly', true);
+                            } else {
+                                $('.labour-item-row .labour-qty').prop('readOnly', false);
+                            }
                             let labourSubtotal = 0;
                             $('.labour-item-row').each(function() {
                                 const qty = parseFloat($(this).find('.labour-qty').val()) || 0;

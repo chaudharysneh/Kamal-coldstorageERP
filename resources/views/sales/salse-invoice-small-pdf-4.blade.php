@@ -345,7 +345,7 @@
                             <td class="w-5">{{ count($orderItems) + $l_index + 1 }}</td>
                         @endif
                         <td class="w-45">
-                            {{ $labour->labourItem->item_name }} (Labour)
+                            {{ $labour->labourItem->item_name ?? 'Labour' }} ({{ $sales->labourLabel('Labour') }})
                         </td>
                         @if (!empty($inv['show_item_mrp']))
                             <td class="w-mrp"></td>

@@ -32,13 +32,12 @@
     const dialog = document.getElementById('storageDialog');
     const frame = dialog.querySelector('iframe');
     const open = url => {
-        dialog.querySelector('#storageDialogTitle').textContent = url.endsWith('#print')
-            ? 'Print QR labels' : url.endsWith('#history') ? 'Storage history' : 'Scan QR / Outward';
+        dialog.querySelector('#storageDialogTitle').textContent = url.endsWith('#history') ? 'Storage history' : 'Scan QR / Outward';
         frame.src = url;
         dialog.showModal();
     };
     window.openStorageLabelPrint = orderId => {
-        open('/storage-orders/' + encodeURIComponent(orderId) + '#print');
+        window.open('/storage-orders/' + encodeURIComponent(orderId) + '/labels.pdf', '_blank', 'noopener');
     };
     document.addEventListener('click', event => {
         const link = event.target.closest('[data-storage-open]');

@@ -117,7 +117,7 @@ main{display:none}body{background:white;color:black}#labels{display:block}
 <button class="confirm primary">Confirm Outward</button><span class="after"></span></div>
 @endif
 <details open @if($loop->first) id="history" @endif><summary>View History</summary>
-<table><thead><tr><th>Date &amp; time</th><th>Movement</th><th>Qty</th><th>Balance</th><th>Staff</th><th>Extra rent</th></tr></thead><tbody>
+<table><thead><tr><th>Date &amp; time</th><th>Movement</th><th>Qty</th><th>Balance</th><th>Staff</th><th>Outward invoice</th></tr></thead><tbody>
 <tr><td>{{ $order->created_at->format('d M Y, h:i A') }}</td><td>Inward</td><td>+{{ $batch['total'] }}</td><td>{{ $batch['total'] }}</td><td>{{ $order->creator->name ?? 'Staff #'.$order->created_by }}</td><td>&mdash;</td></tr>
 @foreach($batch['history'] as [$at, $qty, $balance, $staff, $invoice])
 <tr><td>{{ $at->format('d M Y, h:i A') }}</td><td>Outward</td><td>-{{ $qty }}</td><td>{{ $balance }}</td><td>{{ $staff }}</td><td>
@@ -405,13 +405,14 @@ for (const row of batches) {
         busy=true;
         try {
             const quote = await send({preview:true});
-            const amount = Number(quote.total).toLocaleString('en-IN', {style:'currency', currency:'INR'});
+            const money = value => Number(value).toLocaleString('en-IN', {style:'currency', currency:'INR'});
             const note = quote.total > 0 ? 'A separate pending invoice will be created.' : 'No additional invoice.';
             const [day, time] = payload.outward_at.split('T');
             if (!await showReview('Review outward', note, 'Confirm Outward', [
                 ['Customer', customer], ['Product', name], ['Outward qty', count],
                 ['Date & time', day.split('-').reverse().join('/')+' '+time+' IST'],
-                ['Remaining', payload.remaining-count], ['Extra rent', amount, 'charge']
+                ['Remaining', payload.remaining-count], ['Extra rent', money(quote.rent)],
+                ['Labour Charges Outward', money(quote.labour)], ['Total', money(quote.total), 'charge']
             ])) return;
             await send({preview:false, confirmed_total:quote.total});
             if (window.parent !== window) window.parent.postMessage('storage-outward-saved', location.origin);

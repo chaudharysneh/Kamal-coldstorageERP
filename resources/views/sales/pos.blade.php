@@ -17385,9 +17385,19 @@
 
                 const gstOption = $("input[name='gst_option']:checked").val();
 
-                // Calculate Labour Total
+                // Rental labour is priced per inward bag.
+                const rental = $(".rentalToggle").is(":checked");
+                let bags = 0;
+                if (rental) selectedItems.forEach(item => { bags += parseQuantityValue(item.quantity); });
                 $(".labour-row").each(function() {
-                    let qty = parseFloat($(this).find(".labour-qty").val()) || 0;
+                    const input = $(this).find(".labour-qty");
+                    if (rental && $(this).find(".labour-select").val()) {
+                        if (!input.prop("readOnly")) input.data("manualQty", input.val());
+                        input.val(bags).prop("readOnly", true);
+                    } else if (input.prop("readOnly")) {
+                        input.val(input.data("manualQty") ?? 1).prop("readOnly", false);
+                    }
+                    let qty = parseFloat(input.val()) || 0;
                     let price = parseFloat($(this).find(".labour-price").val()) || 0;
                     labourTotal += qty * price;
                 });

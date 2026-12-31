@@ -43,6 +43,37 @@ class StorageOutwardController extends Controller
         return sprintf('%s:%02d', $prefix, $serial);
     }
 
+    public function labels(Request $request, int $id)
+    {
+        $order = $this->findOrder($request, $id);
+        $order->load(['user', 'orderItems.product']);
+        $request->validate(['first' => 'sometimes|integer|min:1|max:2147483647']);
+        $first = $request->integer('first', 1);
+        $offset = 0;
+        $labels = [];
+        foreach ($order->orderItems->groupBy('product_id') as $product => $lines) {
+            $quantity = (int) $lines->sum('quantity');
+            $prefix = $this->code($order, $product);
+            $name = $lines->first()->product->name ?? 'Product #'.$product;
+            $dates = Carbon::parse($lines->min('rent_start_at'))->format('d/m/Y').' - '
+                .Carbon::parse($lines->max('rent_end_at'))->format('d/m/Y');
+            for ($i = max(1, $first - $offset); $i <= $quantity && count($labels) < 504; $i++) {
+                $labels[] = [
+                    'product' => $name.' ('.$quantity.')', 'dates' => $dates,
+                    'qr' => (new DNS2D)->getBarcodePNG($this->label($prefix, $i), 'QRCODE,M', 5, 5),
+                ];
+            }
+            $offset += $quantity;
+        }
+        abort_if(!$labels, 404);
+        $next = $first + count($labels);
+        $nextUrl = $next <= $offset ? route('storage.labels', ['id' => $id, 'first' => $next]) : null;
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('sales.storage-labels', compact('order', 'labels', 'nextUrl'))
+            ->setPaper('a4')->stream("rental-{$id}-labels-{$first}.pdf")
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function show(Request $request, int $id)
     {
         $order = $this->findOrder($request, $id);
@@ -152,12 +183,15 @@ class StorageOutwardController extends Controller
                 $qty -= $take;
                 if (!$qty) break;
             }
-            $total = round(array_sum(array_column($charges, 'total_amount')), 2);
+            $rent = round(array_sum(array_column($charges, 'total_amount')), 2);
+            $labour = StorageOutwardBilling::labour($order, count($labels));
+            $labourTotal = round(array_sum(array_map(fn ($row) => $row['qty'] * $row['price'], $labour)), 2);
+            $total = round($rent + $labourTotal, 2);
             if ($request->boolean('preview')) {
-                return response()->json(['total' => $total]);
+                return response()->json(['total' => $total, 'rent' => $rent, 'labour' => $labourTotal]);
             }
             abort_if(!isset($data['confirmed_total']) || (float) $data['confirmed_total'] !== $total,
-                409, 'Extra rent changed. Please review and confirm again.');
+                409, 'Outward charges changed. Please review and confirm again.');
             $return = new RentalReturn([
                 'order_id' => $order->id, 'branch_id' => $order->branch_id,
                 'returned_by' => $request->user()->id, 'return_date' => $at->toDateString(),
@@ -176,7 +210,7 @@ class StorageOutwardController extends Controller
                 $line->save();
             }
             if ($total > 0) {
-                StorageOutwardBilling::invoice($order, $return, $charges, $total);
+                StorageOutwardBilling::invoice($order, $return, $charges, $total, $labour);
             }
             $order->return_status = $complete ? 'fully_returned' : 'partially_returned';
             $order->save();

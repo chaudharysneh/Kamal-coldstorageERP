@@ -277,7 +277,7 @@
                         @if ($showSerial)
                             <td class="c-no">{{ count($orderItems) + $lIndex + 1 }}</td>
                         @endif
-                        <td class="item-name" colspan="{{ $nameSpan }}" style="{{ $nameWrapStyle }}">{{ $labour->labourItem->item_name ?? 'Labour' }}</td>
+                        <td class="item-name" colspan="{{ $nameSpan }}" style="{{ $nameWrapStyle }}">{{ $labour->labourItem->item_name ?? 'Labour' }} {{ $sales->labourLabel('') }}</td>
                     </tr>
                     <tr>
                         @if ($showSerial)

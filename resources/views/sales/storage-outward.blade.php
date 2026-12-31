@@ -22,13 +22,30 @@ section.active{border-color:#ed922f;box-shadow:0 0 0 2px #ffdfbd}
 #start:hover{background:#30456e}
 #scan-count{background:#def5e9;color:#095a40;border-radius:9px;padding:9px 11px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:600px){.scan-actions{flex-basis:100%}#start,#scan-count{font-size:14px;padding:10px}}
-#scan{flex:1;min-width:165px}#camera{max-width:360px;margin:10px auto}#message{color:#a03c07;font-weight:600}
+#scan{flex:1;min-width:165px}#message{color:#a03c07;font-weight:600}
+.camera-view{position:relative;max-width:360px;margin:10px auto;border-radius:12px;overflow:hidden}
+#camera video{display:block}
+#camera #qr-shaded-region{display:none!important}
+.scan-frame{position:absolute;inset:0;margin:auto;width:var(--frame-size,0px);height:var(--frame-size,0px);
+    pointer-events:none;color:#b2a2ff;box-shadow:0 0 0 600px #08133266;border-radius:12px;z-index:2}
+.scan-frame i{position:absolute;width:18%;height:18%;border:solid currentColor;border-width:4px 0 0 4px;
+    border-radius:12px 0 0;filter:drop-shadow(0 1px 2px #21134c)}
+.scan-frame i:nth-child(1){top:0;left:0}
+.scan-frame i:nth-child(2){top:0;right:0;transform:rotate(90deg)}
+.scan-frame i:nth-child(3){bottom:0;right:0;transform:rotate(180deg)}
+.scan-frame i:nth-child(4){bottom:0;left:0;transform:rotate(270deg)}
+.scan-frame::after{content:"";position:absolute;left:3%;right:3%;height:2px;border-radius:2px;
+    background:#e4ddff;box-shadow:0 0 3px 1px #7142ff,0 0 10px 3px #673cff99;
+    top:5%;animation:scan-line 1.4s ease-in-out infinite alternate}
+@keyframes scan-line{from{transform:translateY(0)}to{transform:translateY(calc(var(--frame-size) * .9 - 2px))}}
+.scan-frame.paused::after{display:none}
+@media(prefers-reduced-motion:reduce){.scan-frame::after{animation-duration:3s}}
 .metrics{display:grid;grid-template-columns:repeat(3,1fr);background:#f3f6fa;margin:14px 0;border-radius:10px}
 .metrics div{padding:12px}.metrics b{display:block;font-size:22px}.metrics div:last-child{color:#087454}
 .controls{margin:16px 0}.qty{width:100px}details{border-top:1px solid #e1e6ee;padding-top:12px;overflow:auto}
 .qty:disabled{background:#edf0f5;color:#46536a;opacity:1;cursor:not-allowed}
 summary{cursor:pointer;font-weight:600}table{width:100%;text-align:left;border-collapse:collapse;font-size:14px;white-space:nowrap}
-td,th{padding:10px;border-bottom:1px solid #eee}.preview{width:92px;height:92px;padding:8px}.grow{flex:1;min-width:160px}
+td,th{padding:10px;border-bottom:1px solid #eee}.grow{flex:1;min-width:160px}
 #labels{display:none} @page{size:A4 portrait;margin:8mm}
 @media screen {
     body{color:#1b2850;background:#f7f8fb;font-size:14px}
@@ -41,7 +58,6 @@ td,th{padding:10px;border-bottom:1px solid #eee}.preview{width:92px;height:92px;
     #scanner form>button:hover,.accent:hover{background:#ffb467}
     #scan:focus{outline:3px solid #ff9f4330;border-color:#ed922f}
     #scan-count{color:#874100;background:#fff2df;border:1px solid #ffd29e}
-    #camera:not(:empty){border-radius:12px;overflow:hidden;margin-top:16px}
     #message:empty{display:none}
     .primary,#start{background:#1b2850;border-color:#1b2850}
     .metrics{border:1px solid #e3e7ef}
@@ -79,7 +95,13 @@ main{display:none}body{background:white;color:black}#labels{display:block}
 </div>
 <div class="row">
 <a class="btn primary sales-back" href="{{ route('sales.list') }}"><span aria-hidden="true">&larr;</span> All Sales &amp; Bills</a>
-@isset($order)<a class="btn" target="_blank" rel="noopener" href="{{ route('sales.invoice.pdf', $order->id) }}">Original invoice PDF</a>
+@isset($order)
+@php
+    $orderRemaining = array_sum(array_column($batches, 'remaining'));
+    $orderTotal = array_sum(array_column($batches, 'total'));
+@endphp
+<span class="badge">{{ $orderRemaining <= 0 ? 'Completed' : ($orderRemaining < $orderTotal ? 'Partially Delivered' : 'Active') }}</span>
+<a class="btn" target="_blank" rel="noopener" href="{{ route('sales.invoice.pdf', $order->id) }}">Original invoice PDF</a>
 <button id="printAll"  class="accent">Print QR labels</button>@endisset
 </div>
 </header>
@@ -87,12 +109,17 @@ main{display:none}body{background:white;color:black}#labels{display:block}
 <section id="scanner">
 <h2>Scan QR / Outward</h2>
 <p class="muted">Each scan adds one bag. Check the count before handing over stock.</p>
-<form id="reader"><input id="scan" placeholder="Scan or paste label code" autocomplete="off" aria-label="Storage QR code"><button>Add scan</button>
+<form id="reader"><input id="scan" placeholder="Scan or paste label code" autocomplete="off" aria-label="Storage QR code">
+{{-- <button>Add scan</button> --}}
 <div class="scan-actions">
     <button type="button" id="start">Camera</button>
     <output id="scan-count" aria-live="polite" aria-atomic="true">Scanned: 0</output>
 </div></form>
-<div id="camera"></div><p role="status" id="message"></p>
+<div class="camera-view">
+    <div id="camera"></div>
+    <div class="scan-frame" hidden aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+</div>
+<p role="status" id="message"></p>
 <audio id="scan-beep" preload="auto" playsinline src="data:audio/wav;base64,{{ base64_encode(file_get_contents(public_path('rental-scan-beep.wav'))) }}"></audio>
 <small id="sound-warning" role="status" hidden>Scan sound unavailable. Allow sound for this site.</small>
 </section>
@@ -102,13 +129,7 @@ main{display:none}body{background:white;color:black}#labels{display:block}
     $period = collect([$batch['start'], $batch['end']])->filter()->map(fn($d) => \Carbon\Carbon::parse($d)->format('d/m/Y'))->implode(' - ');
     $left = $batch['remaining'];
 @endphp
-<section class="batch" id="product-{{ $batch['id'] }}" data-product="{{ $batch['id'] }}" data-code="{{ $batch['code'] }}" data-used="{{ json_encode($batch['used']) }}" data-left="{{ $left }}" data-total="{{ $batch['total'] }}">
-<div class="row">
-<img class="preview" alt="Product QR" src="data:image/svg+xml;base64,{{ $batch['qr'] }}">
-<div class="grow"><h2>{{ $batch['name'] }}</h2><p class="muted">{{ $period }}</p></div>
-<span class="badge">{{ !$left ? 'Completed' : ($left < $batch['total'] ? 'Partially Delivered' : 'Active') }}</span>
-<button class="print">Print QR ({{ $batch['total'] }})</button>
-</div>
+<section class="batch" data-name="{{ $batch['name'] }}" id="product-{{ $batch['id'] }}" data-product="{{ $batch['id'] }}" data-code="{{ $batch['code'] }}" data-used="{{ json_encode($batch['used']) }}" data-left="{{ $left }}" data-total="{{ $batch['total'] }}">
 <div class="metrics"><div>Inward<b>{{ $batch['total'] }}</b></div><div>Outward<b>{{ $batch['total'] - $left }}</b></div><div>Remaining<b>{{ $left }}</b></div></div>
 @if($left && app('hasPermission')(2, 'edit'))
 <div class="controls"><label>Outward qty <input class="qty" disabled type="number" min="0" max="{{ $left }}" step="1" value="0"></label>
@@ -130,7 +151,7 @@ main{display:none}body{background:white;color:black}#labels{display:block}
 <template><div class="label">
     <span>Order No. {{ $order->order_number }}</span>
     <b>{{ $order->user->name ?? 'Walk-in customer' }}</b>
-    <img alt="QR" src="data:image/svg+xml;base64,{{ $batch['qr'] }}">
+    <img alt="QR">
     <b>{{ $batch['name'] }} ({{ $batch['total'] }})</b>
     <span>{{ $period }}</span>
 </div></template>
@@ -185,7 +206,24 @@ let batches = [...document.querySelectorAll('.batch')];
 const scan = document.querySelector('#scan'), message = document.querySelector('#message');
 const reader = document.querySelector('#reader'), start = document.querySelector('#start');
 let orderPath = location.pathname;
-let busy = false, camera, ready = true;
+let busy = false, camera, paused = false;
+let visibleCode = '', lastSeen = 0;
+function onCameraRead(code) {
+    if (paused || busy) return;
+    const now = performance.now();
+    const held = code === visibleCode && now - lastSeen < 400;
+    visibleCode = code;
+    lastSeen = now;
+    if (!held) queueScan(code);
+}
+const scanFrame = document.querySelector('.scan-frame');
+if (scanFrame) {
+    new ResizeObserver(([entry]) => {
+        const {width, height} = entry.contentRect;
+        scanFrame.style.setProperty('--frame-size', Math.floor(Math.min(width, height) * 0.78) + 'px');
+        scanFrame.hidden = !width || !height;
+    }).observe(document.querySelector('#camera'));
+}
 // Start loading the decoder before the operator opens the camera.
 const decoderUrl = 'https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js';
 if (start && !window.Html5Qrcode) {
@@ -278,12 +316,18 @@ async function addScan(raw) {
     qty.value = pending.size;
     batches.forEach(b=>b.classList.toggle('active', b===row));
     preview(row);
-    notice(row.querySelector('h2').textContent);
+    notice(row.dataset.name);
 }
 reader?.addEventListener('submit',event=>{event.preventDefault();queueScan(scan.value);scan.value='';scan.focus()});
 start?.addEventListener('click',async()=>{
-    if (camera?.isScanning) {
-        ready=true; start.textContent='Camera active'; notice('Show one label.');return;
+    if (paused || camera?.isScanning) {
+        if (paused) camera.resume();
+        else camera.pause();
+        paused = !paused;
+        visibleCode = '';
+        scanFrame.classList.toggle('paused', paused);
+        start.textContent = paused ? 'Resume camera' : 'Pause camera';
+        return;
     }
     scanAudio.muted = true;
     scanAudio.play()?.then(() => {
@@ -305,15 +349,22 @@ start?.addEventListener('click',async()=>{
             };
             document.head.append(script);
         });
-        camera=new Html5Qrcode('camera',{formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE]});
-        const videoConstraints = {
-            facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30}
-        };
-        await camera.start({facingMode:'environment'},{fps:24,disableFlip:true,videoConstraints},code=>{
-            if (!ready || busy) return;
-            ready=false; start.textContent='Scan next bag'; queueScan(code);
+        camera=new Html5Qrcode('camera',{
+            formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE],
+            useBarCodeDetectorIfSupported:true
         });
-        if (ready) start.textContent='Camera active';
+        const videoConstraints = {
+            facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:60}
+        };
+        await camera.start({facingMode:'environment'},{
+            fps:60, disableFlip:true, videoConstraints,
+            // Decode only the guide plus a small margin for the QR quiet zone.
+            qrbox:(width,height)=>{
+                const side = Math.floor(Math.min(width,height) * 0.90);
+                return {width:side,height:side};
+            }
+        },onCameraRead);
+        start.textContent='Pause camera';
         const track = document.querySelector('#camera video')?.srcObject?.getVideoTracks()[0];
         if (track?.getCapabilities?.()?.focusMode?.includes('continuous')) {
             track.applyConstraints({...videoConstraints,advanced:[{focusMode:'continuous'}]}).catch(() => {});
@@ -335,7 +386,7 @@ async function printRows(rows) {
         if (!await showReview('Print QR labels','Print labels '+first+' to '+last+' of '+total+'?', 'Print')) return;
     }
     labels.replaceChildren();
-    const buttons = document.querySelectorAll('#printAll, .print');
+    const buttons = document.querySelectorAll('#printAll');
     buttons.forEach(button => button.disabled = true);
     try {
         let n=0, sheet, offset=0;
@@ -379,7 +430,6 @@ function bindOrder() {
 document.querySelector('#printAll')?.addEventListener('click',()=>printRows(batches));
 for (const row of batches) {
     row.used = new Set(JSON.parse(row.dataset.used));
-    row.querySelector('.print').onclick=()=>printRows([row]);
     const qty=row.querySelector('.qty');
     if (!qty) continue;
     preview(row);
@@ -388,7 +438,7 @@ for (const row of batches) {
     row.querySelector('.confirm').onclick=async()=>{
         if (busy || !qty.checkValidity() || Number(qty.value)<1) return;
         if (batches.some(b=>b!==row && Number(b.querySelector('.qty')?.value)>0)) return notice('Clear other product counts before confirming.');
-        const count=Number(qty.value), name=row.querySelector('h2').textContent;
+        const count=Number(qty.value), name=row.dataset.name;
         const customer = document.querySelector('h1').textContent;
         const date = row.querySelector('.outward-at');
         if (!date.reportValidity()) return;
